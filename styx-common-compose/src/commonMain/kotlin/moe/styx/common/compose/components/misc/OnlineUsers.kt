@@ -33,7 +33,11 @@ fun OnlineUsersIcon(onClickMedia: (Media) -> Unit) {
         showUserDropDown = if (showUserDropDown) false
         else numUsers > 0
     }
-    DropdownMenu(showUserDropDown, { showUserDropDown = false }, Modifier.defaultMinSize(260.dp, 0.dp)) {
+    DropdownMenu(
+        expanded = showUserDropDown,
+        onDismissRequest = { showUserDropDown = false },
+        modifier = Modifier.defaultMinSize(minWidth = 260.dp).heightIn(max = 300.dp)
+    ) {
         Text("Online Users", Modifier.padding(7.dp, 10.dp), style = MaterialTheme.typography.titleLarge)
         HorizontalDivider(Modifier.fillMaxWidth().padding(10.dp, 0.dp, 10.dp, 8.dp), thickness = 3.dp)
         UserListComponent(users, mediaList, entryList, onClickMedia)
