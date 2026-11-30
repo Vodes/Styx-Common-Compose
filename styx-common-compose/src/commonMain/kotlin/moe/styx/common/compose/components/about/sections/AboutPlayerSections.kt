@@ -38,14 +38,40 @@ internal fun DesktopPlayerSection() {
 @Composable
 internal fun AndroidPlayerSection() {
     Column(Modifier.padding(4.dp)) {
-        Text("The player uses the libmpv-android library by the Findroid author with a custom Styx UI on top.")
-        Text("This just embeds the mpv player into an android view.")
+        Text("The default player uses libmpv via edde746's mpv-build with a custom Styx UI on top.")
+        Text("An experimental AndroidX Media3 backend is also available in Player Settings, using Jellyfin's FFmpeg decoder and libass-android for subtitles.")
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
             BasicChip(
-                "libmpv-android",
+                "mpv-build",
                 Icons.Default.DeveloperBoard,
-                "libmpv android library"
-            ) { openURI("https://github.com/jarnedemeulemeester/libmpv-android") }
+                "libmpv builds"
+            ) { openURI("https://github.com/edde746/mpv-build") }
+            BasicChip("mpv.io", Icons.Default.PlayCircle, "Player") { openURI("https://mpv.io/") }
+            BasicChip("Media3", Icons.Default.SmartDisplay, "AndroidX Media3") { openURI("https://github.com/androidx/media") }
+            BasicChip(
+                "jellyfin-androidx-media",
+                Icons.Default.Audiotrack,
+                "Media3 FFmpeg decoder"
+            ) { openURI("https://github.com/jellyfin/jellyfin-androidx-media") }
+            BasicChip(
+                "libass-android",
+                Icons.Default.Subtitles,
+                "libass for Media3"
+            ) { openURI("https://github.com/peerless2012/libass-android") }
+        }
+    }
+}
+
+@Composable
+internal fun IosPlayerSection() {
+    Column(Modifier.padding(4.dp)) {
+        Text("The player uses libmpv via edde746's mpv-build (Apple XCFramework) with a custom Styx UI on top.")
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
+            BasicChip(
+                "mpv-build",
+                Icons.Default.DeveloperBoard,
+                "libmpv builds"
+            ) { openURI("https://github.com/edde746/mpv-build") }
             BasicChip("mpv.io", Icons.Default.PlayCircle, "Player") { openURI("https://mpv.io/") }
         }
     }

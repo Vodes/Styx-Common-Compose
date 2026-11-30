@@ -43,14 +43,30 @@ internal fun LibrariesSection() {
         "https://github.com/square/okio",
         "Square"
     )
-    if (Platform.current == Platform.ANDROID)
+    if (Platform.current == Platform.ANDROID || Platform.current == Platform.IOS) {
         LibCard(
-            "libmpv-android",
-            "A libmpv implementation for Android that embeds the mpv player.",
-            "MIT",
-            "https://github.com/jarnedemeulemeester/libmpv-android",
-            "jarnedemeulemeester"
+            "mpv-build",
+            "Unified libmpv build and patch pipeline providing prebuilt binaries for Android and Apple platforms.",
+            "GPL-3.0-only",
+            "https://github.com/edde746/mpv-build",
+            "edde746"
         )
+    }
+    if (Platform.current == Platform.ANDROID) {
+        ElevatedSurface(Modifier.padding(2.dp, 6.dp).fillMaxWidth()) {
+            Column(Modifier.padding(8.dp)) {
+                Text("Others", style = MaterialTheme.typography.headlineSmall)
+
+                LibRow("Media3", "AndroidX media playback library (ExoPlayer)", "https://github.com/androidx/media")
+                LibRow(
+                    "jellyfin-androidx-media",
+                    "FFmpeg audio decoder extension for AndroidX Media3",
+                    "https://github.com/jellyfin/jellyfin-androidx-media"
+                )
+                LibRow("libass-android", "libass ASS/SSA subtitle renderer for AndroidX Media3", "https://github.com/peerless2012/libass-android")
+            }
+        }
+    }
     if (Platform.current == Platform.JVM) {
         ElevatedSurface(Modifier.padding(2.dp, 6.dp).fillMaxWidth()) {
             Column(Modifier.padding(8.dp)) {

@@ -84,10 +84,11 @@ fun AboutViewComponent(appName: String) {
             isPlayerExpanded = !isPlayerExpanded
             if (isPlayerExpanded) isLibrariesExpanded = false.also { isAppInfoExpanded = false }
         }) {
-            if (Platform.current == Platform.JVM)
-                DesktopPlayerSection()
-            else if (Platform.current == Platform.ANDROID)
-                AndroidPlayerSection()
+            when (Platform.current) {
+                Platform.JVM -> DesktopPlayerSection()
+                Platform.ANDROID -> AndroidPlayerSection()
+                Platform.IOS -> IosPlayerSection()
+            }
 
             TrackingPlayerSection()
         }
