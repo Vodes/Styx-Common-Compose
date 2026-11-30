@@ -3,6 +3,7 @@ package moe.styx.common.compose.files
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import io.github.xxfast.kstore.KStore
 import io.github.xxfast.kstore.extensions.getOrEmpty
 import io.github.xxfast.kstore.extensions.updatesOrEmpty
@@ -54,7 +55,7 @@ fun <T : @Serializable Any> KStore<List<T>>.getBlocking(): List<T> = runBlocking
 
 @Composable
 inline fun <T : @Serializable Any> KStore<List<T>>.getCurrentAndCollectFlow(): State<List<T>> {
-    val current = runBlocking { this@getCurrentAndCollectFlow.getOrEmpty() }
+    val current = remember(this) { runBlocking { this@getCurrentAndCollectFlow.getOrEmpty() } }
     return this.updatesOrEmpty.collectAsState(current)
 }
 

@@ -5,8 +5,6 @@ import moe.styx.common.compose.extensions.find
 import moe.styx.common.data.Category
 import moe.styx.common.data.Favourite
 import moe.styx.common.data.Media
-import moe.styx.common.extension.eqI
-import moe.styx.common.extension.equalsAny
 
 @Serializable
 enum class SortType(val displayName: String) {
@@ -25,59 +23,75 @@ data class SearchState(
     val sortDescending: Boolean = true
 ) {
     fun filterMedia(mediaList: List<Media>, favourites: List<Favourite> = emptyList()): List<Media> {
-        var filtered = mediaList
         val lowerSearch = search.trim().lowercase()
+        val filterCategories = favourites.isEmpty() && selectedCategories.isNotEmpty()
+        val selectedCategoryIds = if (filterCategories) {
+            selectedCategories.mapTo(HashSet(selectedCategories.size)) { it.GUID.lowercase() }
+        } else {
+            null
+        }
+        val filterGenres = favourites.isEmpty() && selectedGenres.isNotEmpty()
+        val selectedGenreNames = if (filterGenres) {
+            selectedGenres.mapTo(HashSet(selectedGenres.size)) { it.lowercase() }
+        } else {
+            null
+        }
+        val filterSearch = lowerSearch.length > 2
 
-        if (favourites.isEmpty() && selectedCategories.isNotEmpty()) {
-            val selectedCategoryIds = selectedCategories.asSequence()
-                .map { it.GUID.lowercase() }
-                .toSet()
-            filtered = filtered.filter { media ->
-                (media.categoryID?.lowercase() ?: "") in selectedCategoryIds
+        val filtered = if (!filterCategories && !filterGenres && !filterSearch) {
+            mediaList
+        } else {
+            mediaList.filter { media ->
+                if (selectedCategoryIds != null && (media.categoryID?.lowercase() ?: "") !in selectedCategoryIds) {
+                    return@filter false
+                }
+                if (selectedGenreNames != null) {
+                    val hasMatchingGenre = media.genres
+                        ?.splitToSequence(",")
+                        ?.any { it.trim().lowercase() in selectedGenreNames } == true
+                    if (!hasMatchingGenre) return@filter false
+                }
+                if (filterSearch && !media.find(lowerSearch)) {
+                    return@filter false
+                }
+                true
             }
         }
-
-        if (favourites.isEmpty() && selectedGenres.isNotEmpty()) {
-            val selectedGenreNames = selectedGenres.asSequence()
-                .map { it.lowercase() }
-                .toSet()
-            filtered = filtered.filter { media ->
-                val genresOfMedia = media.genres
-                    ?.split(",")
-                    ?.asSequence()
-                    ?.map { it.trim().lowercase() }
-                    ?.toSet()
-                    .orEmpty()
-                genresOfMedia.any { it in selectedGenreNames }
-            }
-        }
-
-        if (lowerSearch.length > 2)
-            filtered = filtered.filter { it.find(lowerSearch) }
 
         return if (favourites.isNotEmpty() && sortType == SortType.ADDED) {
-            val favouritesByMediaId = favourites.associateBy { it.mediaID.lowercase() }
-            if (sortDescending)
-                filtered.sortedByDescending { m ->
-                    val fav = favouritesByMediaId[m.GUID.lowercase()]
-                    fav?.added ?: 0L
-                }
-            else
-                filtered.sortedBy { m ->
-                    val fav = favouritesByMediaId[m.GUID.lowercase()]
-                    fav?.added ?: 0L
-                }
+            val favouritesByMediaId = HashMap<String, Long>(favourites.size)
+            for (fav in favourites) {
+                favouritesByMediaId[fav.mediaID.lowercase()] = fav.added
+            }
+            val keyed = filtered.map { m -> m to (favouritesByMediaId[m.GUID.lowercase()] ?: 0L) }
+            val sorted = if (sortDescending) keyed.sortedByDescending { it.second } else keyed.sortedBy { it.second }
+            sorted.map { it.first }
         } else {
             when (sortType) {
                 SortType.ADDED -> if (sortDescending) filtered.sortedByDescending { it.added } else filtered.sortedBy { it.added }
-                SortType.NAME -> if (sortDescending) filtered.sortedByDescending { it.name.lowercase() } else filtered.sortedBy { it.name.lowercase() }
-                SortType.ROMAJI -> if (sortDescending) filtered.sortedByDescending {
-                    it.nameJP?.lowercase() ?: ""
-                } else filtered.sortedBy { it.nameJP?.lowercase() ?: "" }
+                SortType.NAME -> filtered.sortedWith(
+                    if (sortDescending) {
+                        Comparator { a, b -> b.name.compareTo(a.name, ignoreCase = true) }
+                    } else {
+                        Comparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
+                    }
+                )
 
-                SortType.ENGLISH -> if (sortDescending) filtered.sortedByDescending {
-                    it.nameEN?.lowercase() ?: ""
-                } else filtered.sortedBy { it.nameEN?.lowercase() ?: "" }
+                SortType.ROMAJI -> filtered.sortedWith(
+                    if (sortDescending) {
+                        Comparator { a, b -> (b.nameJP ?: "").compareTo(a.nameJP ?: "", ignoreCase = true) }
+                    } else {
+                        Comparator { a, b -> (a.nameJP ?: "").compareTo(b.nameJP ?: "", ignoreCase = true) }
+                    }
+                )
+
+                SortType.ENGLISH -> filtered.sortedWith(
+                    if (sortDescending) {
+                        Comparator { a, b -> (b.nameEN ?: "").compareTo(a.nameEN ?: "", ignoreCase = true) }
+                    } else {
+                        Comparator { a, b -> (a.nameEN ?: "").compareTo(b.nameEN ?: "", ignoreCase = true) }
+                    }
+                )
             }
         }
     }

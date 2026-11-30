@@ -60,33 +60,37 @@ object DownloadQueue : LifecycleTrackedJob(false) {
             }
             val downloadCheckerJob = launch(Storage.dataLoaderDispatcher) {
                 if (SYSTEMFILES.exists(tempDir)) {
-                    val entries = Stores.entryStore.getOrEmpty()
+                    val files = SYSTEMFILES.listRecursively(tempDir).toList()
+                    if (files.isEmpty()) return@launch
                     val now = currentUnixSeconds() * 1000
                     val oneMinMillis = 1.toDuration(DurationUnit.MINUTES).toLong(DurationUnit.MILLISECONDS)
-                    val files = SYSTEMFILES.listRecursively(tempDir)
-                    for (file in files) {
-                        val metadata = SYSTEMFILES.metadataOrNull(file) ?: continue
-                        val fileSize = metadata.size ?: continue
+                    val staleFiles = files.mapNotNull { file ->
+                        val metadata = SYSTEMFILES.metadataOrNull(file) ?: return@mapNotNull null
+                        val fileSize = metadata.size ?: return@mapNotNull null
                         val untouchedForOneMin = (metadata.lastModifiedAtMillis ?: 0) < (now - oneMinMillis)
-                        if (untouchedForOneMin) {
-                            val entryID = file.name.substringBeforeLast(".")
-                            val entry = entries.find { it.GUID eqI entryID }
-                            if (entry == null || entry.fileSize != fileSize) {
-                                SYSTEMFILES.delete(file, false)
-                                Log.i("DownloadQueue") { "Incomplete or failed download for: $entryID" }
-                                hasFailedDownloads.value = true
-                                continue
-                            }
-                            runCatching {
-                                val target = downloadedDir / file.name
-                                if (SYSTEMFILES.exists(target))
-                                    SYSTEMFILES.delete(target)
-                                SYSTEMFILES.atomicMove(file, target)
-                                Stores.downloadedStore.updateList {
-                                    it.add(DownloadedEntry(entry.GUID, target.toString()))
-                                }
-                            }.onFailure { Log.e("DownloadQueue", it) { it.message ?: "Error trying to check and move downloaded files!" } }
+                        if (untouchedForOneMin) file to fileSize else null
+                    }
+                    if (staleFiles.isEmpty()) return@launch
+
+                    val entriesById = Stores.entryStore.getOrEmpty().associateBy { it.GUID.lowercase() }
+                    for ((file, fileSize) in staleFiles) {
+                        val entryID = file.name.substringBeforeLast(".")
+                        val entry = entriesById[entryID.lowercase()]
+                        if (entry == null || entry.fileSize != fileSize) {
+                            SYSTEMFILES.delete(file, false)
+                            Log.i("DownloadQueue") { "Incomplete or failed download for: $entryID" }
+                            hasFailedDownloads.value = true
+                            continue
                         }
+                        runCatching {
+                            val target = downloadedDir / file.name
+                            if (SYSTEMFILES.exists(target))
+                                SYSTEMFILES.delete(target)
+                            SYSTEMFILES.atomicMove(file, target)
+                            Stores.downloadedStore.updateList {
+                                it.add(DownloadedEntry(entry.GUID, target.toString()))
+                            }
+                        }.onFailure { Log.e("DownloadQueue", it) { it.message ?: "Error trying to check and move downloaded files!" } }
                     }
                 }
             }

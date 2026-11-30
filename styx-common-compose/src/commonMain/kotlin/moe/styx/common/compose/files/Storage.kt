@@ -15,7 +15,6 @@ import moe.styx.common.data.Changes
 import moe.styx.common.data.Media
 import moe.styx.common.data.MediaEntry
 import moe.styx.common.extension.currentUnixSeconds
-import moe.styx.common.extension.eqI
 import moe.styx.common.util.SYSTEMFILES
 import moe.styx.common.util.launchGlobal
 import moe.styx.common.util.launchThreaded
@@ -103,7 +102,10 @@ object Storage {
                 launch(dataLoaderDispatcher) { Stores.categoryStore.updateFromEndpoint(Endpoints.CATEGORIES) },
                 launch(dataLoaderDispatcher) { Stores.favouriteStore.updateFromEndpoint(Endpoints.FAVOURITES) },
                 launch(dataLoaderDispatcher) { Stores.watchedStore.updateFromEndpoint(Endpoints.WATCHED) },
-                launch(dataLoaderDispatcher) { Stores.proxyServerStore.updateFromEndpoint(Endpoints.PROXY_SERVERS) },
+                launch(dataLoaderDispatcher) {
+                    Stores.proxyServerStore.updateFromEndpoint(Endpoints.PROXY_SERVERS)
+                    Endpoints.updateProxyServerCache(Stores.proxyServerStore.getOrEmpty())
+                },
                 launch(dataLoaderDispatcher) { Stores.mediaPreferencesStore.updateFromEndpoint(Endpoints.MEDIA_PREFS) },
             )
             if (shouldUpdateMedia || shouldUpdateEntries) {
@@ -151,14 +153,14 @@ object Storage {
     }
 
     private fun deleteFilesForDeletedEntries() = launchThreaded {
-        val entries = stores.entryStore.getOrEmpty()
-        if (SYSTEMFILES.exists(DownloadQueue.downloadedDir)) {
-            for (file in SYSTEMFILES.listRecursively(DownloadQueue.downloadedDir)) {
-                val nameWithoutExt = file.name.substringBeforeLast(".")
-                val correspondingEntry = entries.find { it.GUID eqI nameWithoutExt }
-                if (correspondingEntry == null)
-                    SYSTEMFILES.delete(file)
-            }
+        if (!SYSTEMFILES.exists(DownloadQueue.downloadedDir)) return@launchThreaded
+        val files = SYSTEMFILES.listRecursively(DownloadQueue.downloadedDir).toList()
+        if (files.isEmpty()) return@launchThreaded
+        val entryIds = stores.entryStore.getOrEmpty().mapTo(HashSet()) { it.GUID.lowercase() }
+        for (file in files) {
+            val nameWithoutExt = file.name.substringBeforeLast(".")
+            if (nameWithoutExt.lowercase() !in entryIds)
+                SYSTEMFILES.delete(file)
         }
     }
 

@@ -23,10 +23,10 @@ import okio.Path
 
 val kamelConfig by lazy {
     KamelConfig {
-        imageBitmapCacheSize = if (Platform.current == Platform.JVM) 400 else 300
-        svgCacheSize = if (Platform.current == Platform.JVM) 100 else 75
-        imageVectorCacheSize = if (Platform.current == Platform.JVM) 275 else 200
         takeFrom(KamelConfig.Default)
+        imageBitmapCacheSize = if (Platform.current == Platform.JVM) 400 else 150
+        svgCacheSize = if (Platform.current == Platform.JVM) 100 else 75
+        imageVectorCacheSize = if (Platform.current == Platform.JVM) 275 else 150
         httpUrlFetcher(httpClient)
     }
 }
@@ -46,16 +46,20 @@ fun Image.getURL(): String {
     }
 }
 
+internal fun Image.getFileName(): String {
+    return if (hasWEBP?.toBoolean() == true)
+        "$GUID.webp"
+    else if (hasJPG?.toBoolean() == true)
+        "$GUID.jpg"
+    else
+        "$GUID.png"
+}
+
 /**
  * Extension to get the okio path for the image in the cacheDir.
  */
 fun Image.getPath(): Path {
-    return if (hasWEBP?.toBoolean() == true)
-        ImageCache.cacheDir / "$GUID.webp"
-    else if (hasJPG?.toBoolean() == true)
-        ImageCache.cacheDir / "$GUID.jpg"
-    else
-        ImageCache.cacheDir / "$GUID.png"
+    return ImageCache.cacheDir / getFileName()
 }
 
 @Composable
@@ -66,7 +70,15 @@ expect fun Image.getPainter(): Resource<Painter>
  * Extension to check if the file exists locally and isn't empty.
  */
 fun Image.isCached(): Boolean {
-    return SYSTEMFILES.exists(getPath()) && (SYSTEMFILES.metadataOrNull(getPath())?.size ?: 0) > 100
+    if (GUID.isBlank()) return false
+    val fileName = getFileName()
+    ImageCache.isFileNameCached(fileName)?.let { return it }
+    val path = ImageCache.cacheDir / fileName
+    val cached = (SYSTEMFILES.metadataOrNull(path)?.size ?: 0L) > 100L
+    if (cached) {
+        ImageCache.markCached(fileName)
+    }
+    return cached
 }
 
 /**
@@ -76,9 +88,12 @@ suspend fun Image.downloadFile() {
     val response = httpClient.get(this.getURL())
     if (response.status.isSuccess()) {
         val bytes = response.bodyAsChannel().readRemaining().readByteArray()
-        SYSTEMFILES.write(this.getPath()) {
+        val path = this.getPath()
+        SYSTEMFILES.write(path) {
             write(bytes)
         }
-        bytes.fill(0)
+        if (bytes.size > 100) {
+            ImageCache.markCached(path.name)
+        }
     }
 }

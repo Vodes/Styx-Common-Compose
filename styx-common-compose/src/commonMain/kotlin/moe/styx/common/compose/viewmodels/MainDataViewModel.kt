@@ -4,23 +4,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.russhwolf.settings.get
+import io.github.xxfast.kstore.extensions.getOrEmpty
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import moe.styx.common.compose.navigation.ScreenModel
-import moe.styx.common.compose.navigation.screenModelScope
 import moe.styx.common.compose.AppContextImpl.appConfig
 import moe.styx.common.compose.components.tracking.anilist.AlUser
+import moe.styx.common.compose.files.ImageCache
 import moe.styx.common.compose.files.Storage
 import moe.styx.common.compose.files.Stores
-import moe.styx.common.compose.files.getBlocking
+import moe.styx.common.compose.http.Endpoints
 import moe.styx.common.compose.http.MalApiClient
 import moe.styx.common.compose.http.checkLogin
 import moe.styx.common.compose.http.login
+import moe.styx.common.compose.navigation.ScreenModel
+import moe.styx.common.compose.navigation.screenModelScope
 import moe.styx.common.compose.settings
 import moe.styx.common.compose.utils.ServerStatus
 import moe.styx.common.data.*
 import moe.styx.common.extension.currentUnixSeconds
-import moe.styx.common.extension.eqI
 import moe.styx.common.util.Log
 import moe.styx.libs.mal.ext.fetching.fetchCurrentUser
 import moe.styx.libs.mal.types.MALUser
@@ -31,8 +32,7 @@ import kotlin.time.toDuration
 
 class MainDataViewModel : ScreenModel {
     private val _storageFlow = MutableStateFlow(MainDataViewModelStorage())
-    val storageFlow =
-        _storageFlow.stateIn(screenModelScope, SharingStarted.WhileSubscribed(2000), MainDataViewModelStorage())
+    val storageFlow: StateFlow<MainDataViewModelStorage> = _storageFlow.asStateFlow()
 
     val loadingStateFlow = Storage.loadingProgress.stateIn(screenModelScope, SharingStarted.WhileSubscribed(2000), "")
     private val _isLoadingStateFlow = MutableStateFlow(false)
@@ -103,44 +103,60 @@ class MainDataViewModel : ScreenModel {
         _storageFlow.emit(nextStorage)
     }
 
-    private fun getUpdatedStorage(unixSeconds: Long? = null): MainDataViewModelStorage {
-        return MainDataViewModelStorage(
-            Stores.mediaStore.getBlocking(),
-            Stores.entryStore.getBlocking(),
-            Stores.imageStore.getBlocking(),
-            Stores.categoryStore.getBlocking(),
-            Stores.favouriteStore.getBlocking(),
-            Stores.watchedStore.getBlocking(),
-            Stores.scheduleStore.getBlocking(),
-            Stores.proxyServerStore.getBlocking(),
-            Stores.mediaPreferencesStore.getBlocking(),
+    private suspend fun getUpdatedStorage(unixSeconds: Long? = null): MainDataViewModelStorage = coroutineScope {
+        val mediaDeferred = async { Stores.mediaStore.getOrEmpty() }
+        val entryDeferred = async { Stores.entryStore.getOrEmpty() }
+        val imageDeferred = async { Stores.imageStore.getOrEmpty() }
+        val categoryDeferred = async { Stores.categoryStore.getOrEmpty() }
+        val favouriteDeferred = async { Stores.favouriteStore.getOrEmpty() }
+        val watchedDeferred = async { Stores.watchedStore.getOrEmpty() }
+        val scheduleDeferred = async { Stores.scheduleStore.getOrEmpty() }
+        val proxyDeferred = async { Stores.proxyServerStore.getOrEmpty() }
+        val prefsDeferred = async { Stores.mediaPreferencesStore.getOrEmpty() }
+        val imageIndexJob = launch { ImageCache.ensureCacheIndexLoaded() }
+
+        val proxyServers = proxyDeferred.await()
+        Endpoints.updateProxyServerCache(proxyServers)
+        imageIndexJob.join()
+
+        MainDataViewModelStorage(
+            mediaDeferred.await(),
+            entryDeferred.await(),
+            imageDeferred.await(),
+            categoryDeferred.await(),
+            favouriteDeferred.await(),
+            watchedDeferred.await(),
+            scheduleDeferred.await(),
+            proxyServers,
+            prefsDeferred.await(),
             unixSeconds ?: currentUnixSeconds()
         )
     }
 
     fun getMediaStorageForEntryID(entryID: String, storage: MainDataViewModelStorage): Pair<MediaEntry, MediaStorage> {
-        val entry = storage.entryList.find { it.GUID eqI entryID }!!
+        val entry = storage.entryById[entryID.lowercase()]!!
         return entry to getMediaStorageForID(entry.mediaID, storage)
     }
 
     fun getMediaStorageForID(id: String, storage: MainDataViewModelStorage): MediaStorage {
         Log.d { "Fetching metadata for: $id" }
-        val media = storage.mediaList.find { it.GUID eqI id }!!
-        val prequel = if (media.prequel.isNullOrBlank()) null else storage.mediaList.find { it.GUID eqI media.prequel }
-        val sequel = if (media.sequel.isNullOrBlank()) null else storage.mediaList.find { it.GUID eqI media.sequel }
-        val filtered = storage.entryList.filter { it.mediaID eqI media.GUID }
-        val prefs = storage.userMediaPreferences.find { it.mediaID eqI media.GUID }
+        val media = storage.mediaById[id.lowercase()]!!
+        val prequel = media.prequel?.takeIf { it.isNotBlank() }?.let { storage.mediaById[it.lowercase()] }
+        val sequel = media.sequel?.takeIf { it.isNotBlank() }?.let { storage.mediaById[it.lowercase()] }
+        val mediaKey = media.GUID.lowercase()
+        val filtered = storage.entriesByMediaId[mediaKey].orEmpty()
+        val prefs = storage.preferencesByMediaId[mediaKey]
         val sortAsc = prefs?.mediaPreferences?.sortEpisodesAscendingly ?: settings["episode-asc", false]
         val entries = if (sortAsc) filtered.sortedBy {
             it.entryNumber.toDoubleOrNull() ?: 0.0
         } else filtered.sortedByDescending { it.entryNumber.toDoubleOrNull() ?: 0.0 }
         return MediaStorage(
             media,
-            storage.imageList.find { it.GUID eqI media.thumbID },
+            media.thumbID?.let { storage.imageById[it.lowercase()] },
             prequel,
-            prequel?.let { storage.imageList.find { it.GUID eqI prequel.thumbID } },
+            prequel?.thumbID?.let { storage.imageById[it.lowercase()] },
             sequel,
-            sequel?.let { storage.imageList.find { it.GUID eqI sequel.thumbID } },
+            sequel?.thumbID?.let { storage.imageById[it.lowercase()] },
             entries,
             prefs?.mediaPreferences
         )
@@ -239,6 +255,31 @@ data class MainDataViewModelStorage(
     val userMediaPreferences: List<UserMediaPreferences> = emptyList(),
     val updated: Long = 0L
 ) {
+    val mediaById: Map<String, Media> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        mediaList.associateFirstBy { it.GUID.lowercase() }
+    }
+    val entryById: Map<String, MediaEntry> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        entryList.associateFirstBy { it.GUID.lowercase() }
+    }
+    val entriesByMediaId: Map<String, List<MediaEntry>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        entryList.groupBy { it.mediaID.lowercase() }
+    }
+    val imageById: Map<String, Image> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        imageList.associateFirstBy { it.GUID.lowercase() }
+    }
+    val categoryById: Map<String, Category> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        categoryList.associateFirstBy { it.GUID.lowercase() }
+    }
+    val favouriteByMediaId: Map<String, Favourite> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        favouritesList.associateFirstBy { it.mediaID.lowercase() }
+    }
+    val watchedByEntryId: Map<String, MediaWatched> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        watchedList.associateFirstBy { it.entryID.lowercase() }
+    }
+    val preferencesByMediaId: Map<String, UserMediaPreferences> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        userMediaPreferences.associateFirstBy { it.mediaID.lowercase() }
+    }
+
     override fun hashCode() =
         (updated + mediaList.size + entryList.size + imageList.size + categoryList.size + favouritesList.size + watchedList.size + scheduleList.size + proxyServerList.size + userMediaPreferences.size).hashCode()
 
@@ -256,4 +297,15 @@ data class MainDataViewModelStorage(
                 proxyServerList.size == other.proxyServerList.size &&
                 userMediaPreferences.size == other.userMediaPreferences.size
     }
+}
+
+private inline fun <T> List<T>.associateFirstBy(keySelector: (T) -> String): Map<String, T> {
+    val map = LinkedHashMap<String, T>(size)
+    for (item in this) {
+        val key = keySelector(item)
+        if (key !in map) {
+            map[key] = item
+        }
+    }
+    return map
 }

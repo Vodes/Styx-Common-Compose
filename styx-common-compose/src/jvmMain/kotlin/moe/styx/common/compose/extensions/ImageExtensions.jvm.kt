@@ -1,6 +1,7 @@
 package moe.styx.common.compose.extensions
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.painter.Painter
 import io.kamel.core.Resource
@@ -10,8 +11,8 @@ import moe.styx.common.data.Image
 
 @Composable
 actual fun Image.getPainter(): Resource<Painter> {
-    return if (isCached()) {
-        asyncPainterResource(getPath().toFile(), key = GUID, filterQuality = FilterQuality.Low)
-    } else
-        asyncPainterResource(Url(getURL()), key = GUID, filterQuality = FilterQuality.Low)
+    val resourceData: Any = remember(GUID, hasWEBP, hasJPG, hasPNG, externalURL) {
+        if (isCached()) getPath().toFile() else Url(getURL())
+    }
+    return asyncPainterResource(resourceData, key = GUID, filterQuality = FilterQuality.Low)
 }

@@ -33,30 +33,32 @@ fun MappingCollection.mapLocalToRemote(
         rangeMappings = sorted.toList()
     }
 
-    val localMappingList = mutableListOf<LocalRemoteMapping>()
+    val watchedByEntryId = HashMap<String, MediaWatched>(watched.size)
+    for (w in watched) {
+        if (w.entryID !in watchedByEntryId) {
+            watchedByEntryId[w.entryID] = w
+        }
+    }
+
+    val localMappingList = ArrayList<Pair<Double, LocalRemoteMapping>>(entries.size)
 
     for (entry in entries) {
-        val entryNum = entry.entryNumber.toDouble().let {
-            // Fallback to EP 1 for movies or specials
-            if (it == 0.0 && entries.size == 1)
-                1.0
-            else
-                it
-        }
-        val watched = watched.find { it.entryID == entry.GUID }
-        if (discardNonWatched && (watched == null || watched.maxProgress < 85F))
+        val rawNum = entry.entryNumber.toDouble()
+        val entryNum = if (rawNum == 0.0 && entries.size == 1) 1.0 else rawNum
+        val watchedEntry = watchedByEntryId[entry.GUID]
+        if (discardNonWatched && (watchedEntry == null || watchedEntry.maxProgress < 85F))
             continue
         var localMapping: LocalRemoteMapping? = null
         for (mapping in specificEpisodeMappings) {
             if (entryNum == mapping.matchFrom) {
-                localMapping = LocalRemoteMapping(mapping.remoteID, entry, watched, (entryNum + mapping.offset).toInt())
+                localMapping = LocalRemoteMapping(mapping.remoteID, entry, watchedEntry, (entryNum + mapping.offset).toInt())
                 break
             }
         }
         if (localMapping == null) {
             for (mapping in rangeMappings) {
                 if (entryNum >= mapping.matchFrom && entryNum <= mapping.matchUntil) {
-                    localMapping = LocalRemoteMapping(mapping.remoteID, entry, watched, (entryNum + mapping.offset).toInt())
+                    localMapping = LocalRemoteMapping(mapping.remoteID, entry, watchedEntry, (entryNum + mapping.offset).toInt())
                     break
                 }
             }
@@ -65,12 +67,13 @@ fun MappingCollection.mapLocalToRemote(
             localMapping = LocalRemoteMapping(
                 fallbackMapping.remoteID,
                 entry,
-                watched,
+                watchedEntry,
                 (entryNum + fallbackMapping.offset).toInt()
             )
         }
         if (localMapping != null)
-            localMappingList.add(localMapping)
+            localMappingList.add(rawNum to localMapping)
     }
-    return localMappingList.sortedBy { it.localEntry.entryNumber.toDoubleOrNull() ?: -1.0 }.groupBy { it.remoteID }
+    localMappingList.sortBy { it.first }
+    return localMappingList.map { it.second }.groupBy { it.remoteID }
 }

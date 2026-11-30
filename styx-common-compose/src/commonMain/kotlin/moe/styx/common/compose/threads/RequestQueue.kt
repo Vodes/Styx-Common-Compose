@@ -72,11 +72,10 @@ object RequestQueue : LifecycleTrackedJob() {
     }
 
     fun updateMediaPreference(preference: UserMediaPreferences): Pair<Job, Job>? {
-        val prefs = Storage.stores.mediaPreferencesStore.getBlocking()
-        val existing = prefs.find { it.mediaID == preference.mediaID }
         val storageUpdateJob = CoroutineScope(Storage.dataLoaderDispatcher).launch {
-            Storage.stores.mediaPreferencesStore.updateList {
-                it.replaceIfNotNull(existing, preference)
+            Storage.stores.mediaPreferencesStore.updateList { list ->
+                val existing = list.find { it.mediaID == preference.mediaID }
+                list.replaceIfNotNull(existing, preference)
             }
             Storage.stores.queuedPrefsStore.updateList { list ->
                 list.removeAll { it.mediaID == preference.mediaID }
@@ -97,24 +96,29 @@ object RequestQueue : LifecycleTrackedJob() {
     }
 
     fun addFav(media: Media): Pair<Job, Job>? {
-        val favs = Storage.stores.favouriteStore.getBlocking()
-        val existing = favs.find { it.mediaID eqI media.GUID }
-        if (existing != null)
-            return null
         val fav = Favourite(media.GUID, login?.userID ?: "", currentUnixSeconds())
+        var added = false
 
         val storageUpdateJob = CoroutineScope(Storage.dataLoaderDispatcher).launch {
-            Storage.stores.favouriteStore.updateList { it.add(fav) }
-            Storage.stores.queuedFavStore.update { changes ->
-                val current = changes ?: QueuedFavChanges()
-                current.toAdd.removeAll { it.mediaID eqI media.GUID }
-                current.toRemove.removeAll { it.mediaID eqI media.GUID }
-                return@update current
+            Storage.stores.favouriteStore.updateList { list ->
+                if (list.none { it.mediaID eqI media.GUID }) {
+                    list.add(fav)
+                    added = true
+                }
+            }
+            if (added) {
+                Storage.stores.queuedFavStore.update { changes ->
+                    val current = changes ?: QueuedFavChanges()
+                    current.toAdd.removeAll { it.mediaID eqI media.GUID }
+                    current.toRemove.removeAll { it.mediaID eqI media.GUID }
+                    return@update current
+                }
             }
         }
 
         return storageUpdateJob to launchThreaded {
             storageUpdateJob.join()
+            if (!added) return@launchThreaded
             if (ServerStatus.lastKnown == ServerStatus.UNKNOWN || !isLoggedIn() || !sendObject(
                     Endpoints.FAVOURITES_ADD,
                     fav
@@ -130,13 +134,19 @@ object RequestQueue : LifecycleTrackedJob() {
     }
 
     fun removeFav(media: Media): Pair<Job, Job>? {
-        val favs = Storage.stores.favouriteStore.getBlocking()
-        val fav = favs.find { it.mediaID eqI media.GUID } ?: return null
+        var removedFav: Favourite? = null
         val storageUpdateJob = CoroutineScope(Storage.dataLoaderDispatcher).launch {
-            Storage.stores.favouriteStore.updateList { it.remove(fav) }
+            Storage.stores.favouriteStore.updateList { list ->
+                val existing = list.find { it.mediaID eqI media.GUID }
+                if (existing != null) {
+                    list.remove(existing)
+                    removedFav = existing
+                }
+            }
         }
         return storageUpdateJob to launchThreaded {
             storageUpdateJob.join()
+            val fav = removedFav ?: return@launchThreaded
             if (ServerStatus.lastKnown == ServerStatus.UNKNOWN || !isLoggedIn() || !sendObject(
                     Endpoints.FAVOURITES_DELETE,
                     fav
@@ -183,26 +193,63 @@ object RequestQueue : LifecycleTrackedJob() {
 
     fun addMultipleWatched(entries: List<MediaEntry>): Job {
         val now = currentUnixSeconds()
+        val userID = login?.userID ?: ""
         return launchThreaded {
+            if (entries.isEmpty()) return@launchThreaded
+            val updated = ArrayList<MediaWatched>(entries.size)
             Storage.stores.watchedStore.updateList { watched ->
-                entries.forEach { entry ->
-                    val existing = watched.find { it.entryID eqI entry.GUID }
-                    val new = MediaWatched(entry.GUID, login?.userID ?: "", now, 0, 0F, 100F)
-                    watched.replaceIfNotNull(existing, new)
-                    Storage.stores.queuedWatchedStore.addWatched(new)
+                val indexByEntryId = HashMap<String, Int>(watched.size)
+                watched.forEachIndexed { index, item ->
+                    val key = item.entryID.lowercase()
+                    if (key !in indexByEntryId) indexByEntryId[key] = index
                 }
+                entries.forEach { entry ->
+                    val new = MediaWatched(entry.GUID, userID, now, 0, 0F, 100F)
+                    val key = entry.GUID.lowercase()
+                    val existingIdx = indexByEntryId[key]
+                    if (existingIdx != null) {
+                        watched[existingIdx] = new
+                    } else {
+                        indexByEntryId[key] = watched.size
+                        watched.add(new)
+                    }
+                    updated.add(new)
+                }
+            }
+            val updatedIds = updated.mapTo(HashSet(updated.size)) { it.entryID.lowercase() }
+            Storage.stores.queuedWatchedStore.update { changes ->
+                val current = changes ?: QueuedWatchedChanges()
+                current.toUpdate.removeAll { it.entryID.lowercase() in updatedIds }
+                current.toRemove.removeAll { it.entryID.lowercase() in updatedIds }
+                current.toUpdate.addAll(updated)
+                current
             }
         }
     }
 
     fun removeMultipleWatched(entries: List<MediaEntry>): Job {
         return launchThreaded {
+            if (entries.isEmpty()) return@launchThreaded
+            val targetIds = entries.mapTo(HashSet(entries.size)) { it.GUID.lowercase() }
+            val removed = ArrayList<MediaWatched>()
             Storage.stores.watchedStore.updateList { watched ->
-                entries.forEach { entry ->
-                    val existing = watched.find { it.entryID eqI entry.GUID } ?: return@forEach
-                    watched.remove(existing)
-                    Storage.stores.queuedWatchedStore.removeWatched(existing)
+                val iterator = watched.iterator()
+                while (iterator.hasNext()) {
+                    val item = iterator.next()
+                    if (item.entryID.lowercase() in targetIds) {
+                        removed.add(item)
+                        iterator.remove()
+                    }
                 }
+            }
+            if (removed.isEmpty()) return@launchThreaded
+            val removedIds = removed.mapTo(HashSet(removed.size)) { it.entryID.lowercase() }
+            Storage.stores.queuedWatchedStore.update { changes ->
+                val current = changes ?: QueuedWatchedChanges()
+                current.toUpdate.removeAll { it.entryID.lowercase() in removedIds }
+                current.toRemove.removeAll { it.entryID.lowercase() in removedIds }
+                current.toRemove.addAll(removed)
+                current
             }
         }
     }

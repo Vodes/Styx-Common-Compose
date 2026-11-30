@@ -9,7 +9,6 @@ import moe.styx.common.compose.files.Storage
 import moe.styx.common.compose.http.Endpoints
 import moe.styx.common.compose.http.login
 import moe.styx.common.data.MediaEntry
-import moe.styx.common.extension.eqI
 import moe.styx.common.util.Log
 import moe.styx.common.util.SYSTEMFILES
 import moe.styx.common.util.launchThreaded
@@ -22,13 +21,14 @@ val downloadManager: DownloadManager by lazy {
 }
 
 actual fun addToSystemDownloaderQueue(entries: List<MediaEntry>) {
-    if (login == null)
-        return
+    val activeLogin = login ?: return
     launchThreaded {
         val context = AppContextImpl.get()
+        val mediaById = Storage.stores.mediaStore.getOrEmpty().associateBy { it.GUID.lowercase() }
+        val watchBaseUrl = Endpoints.WATCH.url()
         for (ent in entries) {
-            val media = Storage.stores.mediaStore.getOrEmpty().find { it.GUID eqI ent.mediaID } ?: continue
-            val downloadUriString = "${Endpoints.WATCH.url()}/${ent.GUID}?token=${login?.watchToken}"
+            val media = mediaById[ent.mediaID.lowercase()] ?: continue
+            val downloadUriString = "$watchBaseUrl/${ent.GUID}?token=${activeLogin.watchToken}"
             val downloadUri = runCatching { Uri.parse(downloadUriString) }.onFailure {
                 Log.e("Downloader", it) {
                     "Failed to parse uri from String: $downloadUriString"
@@ -56,53 +56,57 @@ actual fun getDownloadPaths(): Pair<Path, Path> {
             File(externalFiles, "downloaded").toOkioPath().also { SYSTEMFILES.createDirectories(it) }
 }
 
-private fun reset() = launchThreaded {
-    DownloadQueue.currentDownload.emit(null)
-    DownloadQueue.queuedEntries.emit(emptyList())
+private fun reset() {
+    DownloadQueue.currentDownload.value = null
+    DownloadQueue.queuedEntries.value = emptyList()
 }
 
 actual fun updateSystemDownloaderQueue() {
-    val results = downloadManager.query(DownloadManager.Query())
+    val query = DownloadManager.Query().setFilterByStatus(
+        DownloadManager.STATUS_PENDING or DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_RUNNING
+    )
+    val results = downloadManager.query(query)
     if (results == null) {
         reset()
         return
     }
-    val statusCol = results.getColumnIndex(DownloadManager.COLUMN_STATUS)
-    val uriCol = results.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+    results.use { cursor ->
+        val statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+        val uriCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
 
-    if (statusCol == -1 || uriCol == -1) {
-        reset()
-        return
-    }
-    val pendingEntries = mutableListOf<String>()
-    var downloadingEntry: DownloadProgress? = null
-    while (results.moveToNext()) {
-        try {
-            val uri = results.getString(uriCol) ?: continue
-            val status = results.getInt(statusCol)
-            if (status in arrayOf(DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED, DownloadManager.STATUS_RUNNING))
-                Log.d { "Downloading: $uri ($status)" }
-            val (_, entryID) = uri.getPathAndIDFromAndroidURI()
-
-            if (status in arrayOf(DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED)) {
-                pendingEntries.add(entryID)
-            } else if (status == DownloadManager.STATUS_RUNNING) {
-                val currentBytesCol = results.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-                val totalBytesCol = results.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-                val currentBytes = results.getLong(currentBytesCol).let { if (it <= 0L) 1L else it }
-                val totalBytes = results.getLong(totalBytesCol)
-                downloadingEntry = DownloadProgress(
-                    entryID,
-                    ((currentBytes.toDouble() / totalBytes.toDouble()) * 100).toInt()
-                )
-                pendingEntries.add(entryID)
-            }
-        } catch (ex: Exception) {
-            Log.e(exception = ex) { "Failed to fetch download queue and progress!" }
+        if (statusCol == -1 || uriCol == -1) {
+            reset()
+            return
         }
-    }
-    launchThreaded {
-        DownloadQueue.currentDownload.emit(downloadingEntry)
-        DownloadQueue.queuedEntries.emit(pendingEntries)
+        val currentBytesCol = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+        val totalBytesCol = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+        val pendingEntries = mutableListOf<String>()
+        var downloadingEntry: DownloadProgress? = null
+        while (cursor.moveToNext()) {
+            try {
+                val uri = cursor.getString(uriCol) ?: continue
+                val status = cursor.getInt(statusCol)
+                Log.d { "Downloading: $uri ($status)" }
+                val (_, entryID) = uri.getPathAndIDFromAndroidURI()
+
+                when (status) {
+                    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> {
+                        pendingEntries.add(entryID)
+                    }
+
+                    DownloadManager.STATUS_RUNNING -> {
+                        val currentBytes = if (currentBytesCol >= 0) cursor.getLong(currentBytesCol).coerceAtLeast(1L) else 1L
+                        val totalBytes = if (totalBytesCol >= 0) cursor.getLong(totalBytesCol) else 0L
+                        val percent = if (totalBytes > 0L) ((currentBytes.toDouble() / totalBytes.toDouble()) * 100).toInt() else 0
+                        downloadingEntry = DownloadProgress(entryID, percent)
+                        pendingEntries.add(entryID)
+                    }
+                }
+            } catch (ex: Exception) {
+                Log.e(exception = ex) { "Failed to fetch download queue and progress!" }
+            }
+        }
+        DownloadQueue.currentDownload.value = downloadingEntry
+        DownloadQueue.queuedEntries.value = pendingEntries
     }
 }

@@ -48,18 +48,46 @@ fun MediaSchedule.getTargetTime(): ZonedDateTime {
 }
 
 fun Media.find(search: String): Boolean {
-    return name.isClose(search.trim()) || nameEN.isClose(search.trim()) || nameJP.isClose(search.trim())
+    val trimmed = search.trim()
+    return name.isClose(trimmed) || nameEN.isClose(trimmed) || nameJP.isClose(trimmed)
 }
 
 fun List<Media>.getDistinctGenres(): List<String> {
-    return this.flatMap { m ->
-        (m.genres ?: "").split(",").map { it.trim() }
-    }.distinct().filter { it.isNotBlank() }.sorted().toList()
+    val seen = HashSet<String>()
+    for (m in this) {
+        val genres = m.genres ?: continue
+        for (raw in genres.splitToSequence(",")) {
+            val trimmed = raw.trim()
+            if (trimmed.isNotBlank()) {
+                seen.add(trimmed)
+            }
+        }
+    }
+    return seen.sorted()
 }
 
 fun List<Media>.getDistinctCategories(allCategories: List<Category>): List<Category> {
-    return this.asSequence().map { (it.categoryID ?: "").trim() }
-        .distinct().filter { it.isNotBlank() }
-        .mapNotNull { allCategories.find { cat -> cat.GUID eqI it } }
-        .filter { it.isVisible.toBoolean() }.sortedBy { it.sort }.toList()
+    if (isEmpty() || allCategories.isEmpty()) return emptyList()
+    val categoriesById = HashMap<String, Category>(allCategories.size)
+    for (cat in allCategories) {
+        val key = cat.GUID.lowercase()
+        if (key !in categoriesById) {
+            categoriesById[key] = cat
+        }
+    }
+    val seenIds = HashSet<String>()
+    val result = ArrayList<Category>()
+    for (media in this) {
+        val rawId = media.categoryID?.trim()
+        if (rawId.isNullOrBlank()) continue
+        val key = rawId.lowercase()
+        if (seenIds.add(key)) {
+            val cat = categoriesById[key]
+            if (cat != null && cat.isVisible.toBoolean()) {
+                result.add(cat)
+            }
+        }
+    }
+    result.sortBy { it.sort }
+    return result
 }

@@ -1,10 +1,12 @@
 package moe.styx.common.compose.http
 
 import com.russhwolf.settings.get
+import kotlinx.coroutines.flow.MutableStateFlow
 import moe.styx.common.compose.AppContextImpl.appConfig
 import moe.styx.common.compose.files.Stores
 import moe.styx.common.compose.files.getBlocking
 import moe.styx.common.compose.settings
+import moe.styx.common.data.ProxyServer
 import moe.styx.common.extension.eqI
 
 enum class Endpoints(private val path: String) {
@@ -48,11 +50,22 @@ enum class Endpoints(private val path: String) {
         val default = appConfig().apiBaseURL + this.path
         val selectedServer = settings["selected-server", ""]
         if (selectedServer.isNotBlank()) {
-            val proxy = Stores.proxyServerStore.getBlocking().find { it.name eqI selectedServer }
+            val servers = cachedProxyServers.value ?: Stores.proxyServerStore.getBlocking().also {
+                cachedProxyServers.value = it
+            }
+            val proxy = servers.find { it.name eqI selectedServer }
             if (proxy != null) {
                 return proxy.baseURL.removeSuffix("/") + this.path
             }
         }
         return default
+    }
+
+    companion object {
+        private val cachedProxyServers = MutableStateFlow<List<ProxyServer>?>(null)
+
+        internal fun updateProxyServerCache(servers: List<ProxyServer>) {
+            cachedProxyServers.value = servers
+        }
     }
 }
