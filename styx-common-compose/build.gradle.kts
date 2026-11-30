@@ -10,7 +10,7 @@ plugins {
 }
 
 group = "moe.styx"
-version = (System.getenv("SNAPSHOT_COMMIT") ?: "").ifBlank { "0.6.2" }
+version = (System.getenv("SNAPSHOT_COMMIT") ?: "").ifBlank { "0.7.0" }
 
 kotlin {
     applyDefaultHierarchyTemplate()
