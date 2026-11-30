@@ -1,11 +1,9 @@
 package moe.styx.common.compose.components.tracking.anilist
 
-import io.github.xxfast.kstore.extensions.getOrEmpty
 import moe.styx.common.compose.components.tracking.common.CommonMediaListStatus
 import moe.styx.common.compose.components.tracking.common.CommonMediaStatus
 import moe.styx.common.compose.components.tracking.common.CommonTrackingResult
-import moe.styx.common.compose.extensions.mapLocalToRemote
-import moe.styx.common.compose.files.Storage
+import moe.styx.common.compose.components.tracking.common.highestEntriesByMedia
 import moe.styx.common.compose.viewmodels.MainDataViewModel
 import moe.styx.common.compose.viewmodels.MediaStorage
 import moe.styx.common.data.Media
@@ -34,7 +32,7 @@ object AnilistTracking {
         if (status.status == CommonMediaListStatus.NONE) {
             val deleteResponse = anilistClient.deleteMediaListEntries(status.entryID)
             if (deleteResponse.data != true && (!deleteResponse.errors.isNullOrEmpty() || deleteResponse.exception != null)) {
-                val errors = deleteResponse.errors?.map { it.message }?.joinToString { "\n" }
+                val errors = deleteResponse.errors?.joinToString("\n") { it.message }
                 val message = "Failed to delete media list entry from anilist"
                 return CommonTrackingResult(false, "$message: $errors", deleteResponse.exception)
             }
@@ -47,7 +45,7 @@ object AnilistTracking {
                 progress = if (status.progress != -1) status.progress else null
             )
             if (updateResponse.data == null && (!updateResponse.errors.isNullOrEmpty() || updateResponse.exception != null)) {
-                val errors = updateResponse.errors?.map { it.message }?.joinToString { "\n" }
+                val errors = updateResponse.errors?.joinToString("\n") { it.message }
                 val message = "Failed to update media list entry on anilist"
                 return CommonTrackingResult(false, "$message: $errors", updateResponse.exception)
             }
@@ -70,7 +68,7 @@ object AnilistTracking {
         val fetchedAlMedia = anilistClient.searchMedia(idIn = mappings.anilistMappings.map { it.remoteID })
 
         if (fetchedAlMedia.data.isEmpty()) {
-            val messageString = fetchedAlMedia.errors?.map { it.message }?.joinToString { "\n" }
+            val messageString = fetchedAlMedia.errors?.joinToString("\n") { it.message }
             return Result.failure(Exception("Failed to fetch anilist media: $messageString\n\tException: ${fetchedAlMedia.exception?.message}"))
         }
         val userAlMedia = alUser?.let { u ->
@@ -80,7 +78,7 @@ object AnilistTracking {
         }
 
         if (userAlMedia != null && (!userAlMedia.errors.isNullOrEmpty() || userAlMedia.exception != null)) {
-            val messageString = userAlMedia.errors?.map { it.message }?.joinToString { "\n" }
+            val messageString = userAlMedia.errors?.joinToString("\n") { it.message }
             return Result.failure(Exception("Failed to fetch anilist user medialist: $messageString\n\tException: ${userAlMedia.exception?.message}"))
         }
 
@@ -107,28 +105,21 @@ object AnilistTracking {
             else
                 anilistData = result.getOrThrow()
         }
-        var watchedList = watchedListIn
-        if (watchedList == null) {
-            watchedList = Storage.stores.watchedStore.getOrEmpty()
-        }
 
-        var mappingGroups = media.decodeMapping()?.mapLocalToRemote(StackType.ANILIST, mediaStorage.entries, watchedList, true)
+        val highestEntries = highestEntriesByMedia(mediaStorage, watchedListIn, StackType.ANILIST)
             ?: return CommonTrackingResult(false, "Could not decode mappings or map the local watched list to the remote list!")
-        mappingGroups = mappingGroups.mapValues { group ->
-            val highestEntry = group.value.maxBy { it.localEntry.entryNumber.toDoubleOrNull() ?: 0.0 }
-            return@mapValues listOf(highestEntry)
-        }
-        for (group in mappingGroups) {
-            val anilistDataEntry = anilistData.entries.find { it.key.id == group.key } ?: continue
 
-            if ((anilistDataEntry.value?.listEntry?.progress ?: 0) >= group.value.first().remoteNum)
+        for ((remoteId, highestEntry) in highestEntries) {
+            val anilistDataEntry = anilistData.entries.find { it.key.id == remoteId } ?: continue
+
+            if ((anilistDataEntry.value?.listEntry?.progress ?: 0) >= highestEntry.remoteNum)
                 continue
             val knownMax = anilistDataEntry.key.episodes
             val status = CommonMediaStatus(
                 anilistDataEntry.value?.listEntry?.id ?: -1,
                 anilistDataEntry.key.id,
-                if (knownMax != null && knownMax > 0 && knownMax <= group.value.first().remoteNum) CommonMediaListStatus.COMPLETED else CommonMediaListStatus.WATCHING,
-                group.value.first().remoteNum,
+                if (knownMax != null && knownMax > 0 && knownMax <= highestEntry.remoteNum) CommonMediaListStatus.COMPLETED else CommonMediaListStatus.WATCHING,
+                highestEntry.remoteNum,
                 knownMax ?: Int.MAX_VALUE,
                 anilistDataEntry.value?.listEntry?.score?.toFloat()
             )

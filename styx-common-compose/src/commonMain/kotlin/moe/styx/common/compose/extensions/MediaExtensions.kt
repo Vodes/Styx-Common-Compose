@@ -1,22 +1,10 @@
 package moe.styx.common.compose.extensions
 
-import io.github.xxfast.kstore.extensions.getOrEmpty
 import io.islandtime.*
 import io.islandtime.clock.now
-import kotlinx.coroutines.runBlocking
-import moe.styx.common.compose.files.Storage
-import moe.styx.common.data.Category
-import moe.styx.common.data.Media
-import moe.styx.common.data.MediaSchedule
-import moe.styx.common.data.ScheduleWeekday
-import moe.styx.common.extension.eqI
+import moe.styx.common.data.*
 import moe.styx.common.extension.toBoolean
 import moe.styx.common.util.isClose
-
-fun Media.isFav(): Boolean = runBlocking {
-    val favs = Storage.stores.favouriteStore.getOrEmpty()
-    return@runBlocking favs.find { it.mediaID eqI this@isFav.GUID } != null
-}
 
 fun ScheduleWeekday.dayOfWeek(): DayOfWeek {
     return when (this) {
@@ -31,13 +19,31 @@ fun ScheduleWeekday.dayOfWeek(): DayOfWeek {
 }
 
 fun Media.minimalSearchString(): String {
-    return this.name.let {
-        val split = it.split(" ")
-        if (split.size < 2)
-            it
-        else
-            if (split[0].length <= 2) split[2] else split[0]
+    val split = name.split(" ")
+    return when {
+        split.size < 2 -> name
+        split[0].length <= 2 -> split.getOrElse(2) { split[1] }
+        else -> split[0]
     }
+}
+
+fun Media.localizedSynopsis(preferGerman: Boolean): String? {
+    val raw = if (preferGerman && !synopsisDE.isNullOrBlank()) synopsisDE else synopsisEN
+    return raw?.takeIf { it.isNotBlank() }?.removeSomeHTMLTags()
+}
+
+fun List<MediaEntry>.findNext(currentEntry: MediaEntry, parentMedia: Media): MediaEntry? {
+    val currentNum = currentEntry.entryNumber.toDoubleOrNull() ?: 0.0
+    return asSequence()
+        .filter { it.mediaID == parentMedia.GUID && (it.entryNumber.toDoubleOrNull() ?: 0.0) > currentNum }
+        .minByOrNull { it.entryNumber.toDoubleOrNull() ?: Double.POSITIVE_INFINITY }
+}
+
+fun List<MediaEntry>.findPrevious(currentEntry: MediaEntry, parentMedia: Media): MediaEntry? {
+    val currentNum = currentEntry.entryNumber.toDoubleOrNull() ?: 0.0
+    return asSequence()
+        .filter { it.mediaID == parentMedia.GUID && (it.entryNumber.toDoubleOrNull() ?: 0.0) < currentNum }
+        .maxByOrNull { it.entryNumber.toDoubleOrNull() ?: Double.NEGATIVE_INFINITY }
 }
 
 fun MediaSchedule.getTargetTime(): ZonedDateTime {

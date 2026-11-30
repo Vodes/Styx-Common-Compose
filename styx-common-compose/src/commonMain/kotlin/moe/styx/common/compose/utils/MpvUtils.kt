@@ -1,6 +1,7 @@
 package moe.styx.common.compose.utils
 
 import com.russhwolf.settings.get
+import com.russhwolf.settings.set
 import kotlinx.serialization.Serializable
 import moe.styx.common.Platform
 import moe.styx.common.compose.settings
@@ -123,6 +124,11 @@ data class MpvPreferences(
                 else -> "fast"
             }
         }
+    }
+
+    fun save(): MpvPreferences {
+        settings["mpv-preferences"] = json.encodeToString(this)
+        return this
     }
 
     companion object {

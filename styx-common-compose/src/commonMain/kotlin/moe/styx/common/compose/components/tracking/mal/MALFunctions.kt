@@ -1,13 +1,11 @@
 package moe.styx.common.compose.components.tracking.mal
 
-import io.github.xxfast.kstore.extensions.getOrEmpty
 import kotlinx.coroutines.delay
 import moe.styx.common.compose.components.tracking.common.CommonMediaListStatus
 import moe.styx.common.compose.components.tracking.common.CommonMediaStatus
 import moe.styx.common.compose.components.tracking.common.CommonTrackingResult
-import moe.styx.common.compose.extensions.mapLocalToRemote
+import moe.styx.common.compose.components.tracking.common.highestEntriesByMedia
 import moe.styx.common.compose.extensions.minimalSearchString
-import moe.styx.common.compose.files.Storage
 import moe.styx.common.compose.http.MalApiClient
 import moe.styx.common.compose.viewmodels.MainDataViewModel
 import moe.styx.common.compose.viewmodels.MediaStorage
@@ -95,35 +93,27 @@ object MALTracking {
             else
                 malData = result.getOrThrow()
         }
-        var watchedList = watchedListIn
-        if (watchedList == null) {
-            watchedList = Storage.stores.watchedStore.getOrEmpty()
-        }
-
-        var mappingGroups =
-            media.decodeMapping()?.mapLocalToRemote(StackType.MAL, mediaStorage.entries, watchedList, true) ?: return CommonTrackingResult(
+        val highestEntries = highestEntriesByMedia(mediaStorage, watchedListIn, StackType.MAL)
+            ?: return CommonTrackingResult(
                 false,
                 "Could not decode mappings or map the local watched list to the remote list!"
             )
-        mappingGroups = mappingGroups.mapValues { group ->
-            val highestEntry = group.value.maxBy { it.localEntry.entryNumber.toDoubleOrNull() ?: 0.0 }
-            return@mapValues listOf(highestEntry)
-        }
-        for (group in mappingGroups) {
-            val malDataEntry = malData.find { it.id == group.key } ?: continue
-            if ((malDataEntry.listStatus?.watchedEpisodes ?: 0) > group.value.first().remoteNum)
+
+        for ((remoteId, highestEntry) in highestEntries) {
+            val malDataEntry = malData.find { it.id == remoteId } ?: continue
+            if ((malDataEntry.listStatus?.watchedEpisodes ?: 0) > highestEntry.remoteNum)
                 continue
 
             val knownMax = malDataEntry.numEpisodes
 
-            val listStatus = if (knownMax != null && knownMax > 0 && knownMax <= group.value.first().remoteNum) CommonMediaListStatus.COMPLETED
+            val listStatus = if (knownMax != null && knownMax > 0 && knownMax <= highestEntry.remoteNum) CommonMediaListStatus.COMPLETED
             else if (malDataEntry.listStatus?.isRewatching == true) CommonMediaListStatus.REPEATING else CommonMediaListStatus.WATCHING
 
             val status = CommonMediaStatus(
                 -1,
                 malDataEntry.id,
                 status = listStatus,
-                progress = group.value.first().remoteNum,
+                progress = highestEntry.remoteNum,
                 knownMax = knownMax ?: Int.MAX_VALUE,
                 score = malDataEntry.listStatus?.score?.toFloat()
             )
@@ -131,7 +121,7 @@ object MALTracking {
             if (!result.success)
                 return result
 
-            if (mappingGroups.size > 1)
+            if (highestEntries.size > 1)
                 delay(750)
         }
         return CommonTrackingResult(true)

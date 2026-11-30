@@ -12,6 +12,14 @@ import moe.styx.common.http.httpClient
 import moe.styx.common.json
 import moe.styx.common.util.Log
 
+@PublishedApi
+internal suspend fun ensureValidLogin(): Boolean {
+    if (login == null || currentUnixSeconds() > login!!.tokenExpiry) {
+        return isLoggedIn()
+    }
+    return true
+}
+
 /**
  * Function to receive a list of objects from an API endpoint.
  *
@@ -19,9 +27,8 @@ import moe.styx.common.util.Log
  * @return List of objects deserialized with the type defined
  */
 suspend inline fun <reified T> getList(endpoint: Endpoints): ReceiveListResult<List<T>?> {
-    if (login == null || currentUnixSeconds() > login!!.tokenExpiry) {
-        if (!isLoggedIn())
-            return ReceiveListResult(-1, Result.failure(Exception("Not logged in.")))
+    if (!ensureValidLogin()) {
+        return ReceiveListResult(-1, Result.failure(Exception("Not logged in.")))
     }
     Log.d { "getList Request to: ${endpoint.name}" }
     val response = runCatching {
@@ -57,9 +64,8 @@ suspend inline fun <reified T> getList(endpoint: Endpoints): ReceiveListResult<L
  * @return Generic ApiResponse or null
  */
 inline fun <reified T> sendObjectWithResponse(endpoint: Endpoints, data: T?): ApiResponse? = runBlocking {
-    if (login == null || currentUnixSeconds() > login!!.tokenExpiry) {
-        if (!isLoggedIn())
-            return@runBlocking null
+    if (!ensureValidLogin()) {
+        return@runBlocking null
     }
     if (endpoint != Endpoints.HEARTBEAT)
         Log.d { "sendObjectWithResponse Request to: ${endpoint.name}" }
@@ -108,9 +114,8 @@ inline fun <reified T> sendObject(endpoint: Endpoints, data: T?): Boolean = runB
  * @return Object deserialized with the type defined
  */
 inline fun <reified T> getObject(endpoint: Endpoints, withAuth: Boolean = false): T? = runBlocking {
-    if (login == null || currentUnixSeconds() > login!!.tokenExpiry) {
-        if (!isLoggedIn())
-            return@runBlocking null
+    if (withAuth && !ensureValidLogin()) {
+        return@runBlocking null
     }
     Log.d { "getObject Request to: ${endpoint.name}" }
 

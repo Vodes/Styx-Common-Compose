@@ -71,11 +71,7 @@ kotlin {
                 implementation(kotlin("test"))
             }
         }
-        getByName("androidMain") {
-            dependencies {
-                implementation(libs.android.lifecycle.ktx)
-            }
-        }
+        getByName("androidMain")
         getByName("iosMain")
         getByName("jvmMain") {
             dependencies {

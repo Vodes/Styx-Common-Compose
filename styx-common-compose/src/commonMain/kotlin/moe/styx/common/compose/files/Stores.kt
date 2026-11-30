@@ -94,6 +94,6 @@ object Stores {
     }
 
     suspend fun needsRefresh(): Boolean {
-        return mediaStore.getOrEmpty().isEmpty() || entryStore.getOrEmpty().isEmpty() || lastLoaded < (currentUnixSeconds() - 3600000)
+        return mediaStore.getOrEmpty().isEmpty() || entryStore.getOrEmpty().isEmpty() || lastLoaded < (currentUnixSeconds() - 3600)
     }
 }

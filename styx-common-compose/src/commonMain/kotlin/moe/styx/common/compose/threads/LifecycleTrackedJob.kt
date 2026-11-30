@@ -1,14 +1,10 @@
 package moe.styx.common.compose.threads
 
 import androidx.lifecycle.Lifecycle
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import moe.styx.common.Platform
 import moe.styx.common.util.Log
 
 abstract class LifecycleTrackedJob(val shouldBeStopped: Boolean = true) {
@@ -35,6 +31,16 @@ abstract class LifecycleTrackedJob(val shouldBeStopped: Boolean = true) {
 
     fun onLifecycleEvent(event: Lifecycle.Event) {
         dispatch { handleEvent(event) }
+    }
+
+    fun start() {
+        if (Platform.current != Platform.JVM) {
+            Log.w("${this::class.simpleName ?: "LifecycleTrackedJob"}::start") {
+                "This function is not designed for use outside of Desktop applications."
+            }
+            return
+        }
+        startTrackedJob()
     }
 
     protected fun startTrackedJob() {

@@ -2,7 +2,6 @@ package moe.styx.common.compose.threads
 
 import io.github.xxfast.kstore.extensions.getOrEmpty
 import kotlinx.coroutines.*
-import moe.styx.common.Platform
 import moe.styx.common.compose.files.*
 import moe.styx.common.compose.http.Endpoints
 import moe.styx.common.compose.http.isLoggedIn
@@ -63,22 +62,14 @@ object RequestQueue : LifecycleTrackedJob() {
         }
     }
 
-    fun start() {
-        if (Platform.current != Platform.JVM) {
-            Log.w("RequestQueue::start") { "This function is not designed for use outside of Desktop applications." }
-            return
-        }
-        startTrackedJob()
-    }
-
     fun updateMediaPreference(preference: UserMediaPreferences): Pair<Job, Job>? {
         val storageUpdateJob = CoroutineScope(Storage.dataLoaderDispatcher).launch {
             Storage.stores.mediaPreferencesStore.updateList { list ->
-                val existing = list.find { it.mediaID == preference.mediaID }
+                val existing = list.find { it.mediaID eqI preference.mediaID }
                 list.replaceIfNotNull(existing, preference)
             }
             Storage.stores.queuedPrefsStore.updateList { list ->
-                list.removeAll { it.mediaID == preference.mediaID }
+                list.removeAll { it.mediaID eqI preference.mediaID }
             }
         }
         return storageUpdateJob to launchThreaded {
@@ -89,6 +80,7 @@ object RequestQueue : LifecycleTrackedJob() {
                 )
             ) {
                 Storage.stores.queuedPrefsStore.updateList {
+                    it.removeAll { existing -> existing.mediaID eqI preference.mediaID }
                     it.add(preference)
                 }
             }

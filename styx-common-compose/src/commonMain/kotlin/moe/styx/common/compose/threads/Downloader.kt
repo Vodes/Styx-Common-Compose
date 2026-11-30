@@ -104,21 +104,7 @@ object DownloadQueue : LifecycleTrackedJob(false) {
         }
     }
 
-    fun start() {
-        if (Platform.current != Platform.JVM) {
-            Log.w("RequestQueue::start") { "This function is not designed for use outside of Desktop applications." }
-            return
-        }
-        startTrackedJob()
-    }
-
-    fun addToQueue(mediaEntry: MediaEntry) = launchGlobal {
-        if (Platform.current == Platform.ANDROID) {
-            addToSystemDownloaderQueue(listOf(mediaEntry))
-            return@launchGlobal
-        }
-        queuedEntries.emit(queuedEntries.value.toMutableList().apply { add(mediaEntry.GUID) }.toList())
-    }
+    fun addToQueue(mediaEntry: MediaEntry) = addToQueue(listOf(mediaEntry))
 
     fun addToQueue(entries: List<MediaEntry>) = launchGlobal {
         if (Platform.current == Platform.ANDROID) {

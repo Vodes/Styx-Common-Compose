@@ -11,6 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import moe.styx.common.compose.files.Storage
 import moe.styx.common.compose.files.collectWithEmptyInitial
@@ -77,13 +80,7 @@ fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryL
             HorizontalDivider(Modifier.fillMaxWidth().padding(10.dp, 10.dp), thickness = 1.dp)
 
         Row(Modifier.padding(10.dp, if (index != 0) 0.dp else 5.dp, 0.dp, 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            when (user.deviceType) {
-                "PC" -> Icon(Icons.Outlined.DesktopWindows, "PC")
-                "Laptop" -> Icon(Icons.Outlined.LaptopChromebook, "Laptop")
-                "Phone" -> Icon(Icons.Outlined.PhoneAndroid, "Phone")
-                "Tablet" -> Icon(Icons.Outlined.Tablet, "Tablet")
-                else -> Icon(Icons.Outlined.DeviceUnknown, "Unknown")
-            }
+            Icon(deviceTypeIcon(user.deviceType), user.deviceType.ifBlank { "Unknown" })
             Column(Modifier.padding(10.dp, 0.dp)) {
                 Text(user.user.name, Modifier.padding(3.dp, 0.dp, 0.dp, 0.dp), style = MaterialTheme.typography.titleMedium)
                 if (user.mediaActivity != null) {
@@ -106,4 +103,60 @@ fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryL
             }
         }
     }
+}
+
+private val TvGenIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Outlined.TvGen",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.NonZero
+        ) {
+            moveTo(4f, 21f)
+            verticalLineToRelative(-2f)
+            quadToRelative(-0.825f, 0f, -1.412f, -0.587f)
+            reflectiveQuadTo(2f, 17f)
+            verticalLineTo(6f)
+            quadToRelative(0f, -0.825f, 0.588f, -1.412f)
+            reflectiveQuadTo(4f, 4f)
+            horizontalLineToRelative(16f)
+            quadToRelative(0.825f, 0f, 1.413f, 0.588f)
+            reflectiveQuadTo(22f, 6f)
+            verticalLineToRelative(11f)
+            quadToRelative(0f, 0.825f, -0.587f, 1.413f)
+            reflectiveQuadTo(20f, 19f)
+            verticalLineToRelative(2f)
+            horizontalLineToRelative(-1f)
+            lineToRelative(-0.65f, -2f)
+            horizontalLineTo(5.675f)
+            lineTo(5f, 21f)
+            close()
+            moveTo(4f, 17f)
+            horizontalLineToRelative(16f)
+            verticalLineTo(6f)
+            horizontalLineTo(4f)
+            close()
+        }
+    }.build()
+}
+
+internal fun deviceTypeIcon(deviceType: String?): ImageVector = when (deviceType?.uppercase()) {
+    "PC" -> Icons.Outlined.DesktopWindows
+    "LAPTOP" -> Icons.Outlined.LaptopChromebook
+    "PHONE" -> Icons.Outlined.PhoneAndroid
+    "TABLET" -> Icons.Outlined.Tablet
+    "TV" -> TvGenIcon
+    else -> Icons.Outlined.DeviceUnknown
 }

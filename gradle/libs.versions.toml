@@ -14,7 +14,6 @@ kstore = "1.1.0"
 oshi = "7.8.0"
 multiplatform-lifecycle = "2.11.0"
 islandtime = "0.7.0"
-android-lifecycle = "2.11.1"
 semver = "3.1.0"
 sonner = "0.4.1"
 compose-dialogs = "4.0.0"
@@ -37,7 +36,6 @@ kamel-image = { module = "media.kamel:kamel-image-default", version.ref = "kamel
 kstore = { module = "io.github.xxfast:kstore", version.ref = "kstore" }
 kstore-file = { module = "io.github.xxfast:kstore-file", version.ref = "kstore" }
 jvm-oshi = { module = "com.github.oshi:oshi-core", version.ref = "oshi" }
-android-lifecycle-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "android-lifecycle" }
 
 [plugins]
 androidLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }

@@ -2,9 +2,7 @@ package moe.styx.common.compose.components.misc
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -12,18 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import moe.styx.common.compose.components.AppShapes
 import moe.styx.common.compose.components.buttons.ExpandIconButton
 import moe.styx.common.compose.components.misc.Toggles.settingsContainer
@@ -53,68 +42,20 @@ object Toggles {
     ) {
         val isTv = LocalIsTv.current
         var switchValue by remember(value) { mutableStateOf(value) }
-        var isFocused by remember { mutableStateOf(false) }
-        val focusRequester = remember { FocusRequester() }
-        val scope = rememberCoroutineScope()
-        val interactionSource = remember { MutableInteractionSource() }
 
-        fun toggleValue() {
-            switchValue = !switchValue
-            onValueChange(switchValue)
-            if (isTv) {
-                scope.launch { focusRequester.requestFocus() }
-            }
-        }
-
-        Surface(
-            modifier = modifier.padding(paddingValues)
-                .clip(clipShape)
-                .focusRequester(focusRequester)
-                .onFocusChanged { isFocused = it.isFocused }
-                .onPreviewKeyEvent {
-                    if (
-                        isTv &&
-                        enabled &&
-                        it.type == KeyEventType.KeyUp &&
-                        it.key in arrayOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
-                    ) {
-                        toggleValue()
-                        true
-                    } else {
-                        false
-                    }
-                }
-                .focusable(enabled = enabled, interactionSource = interactionSource)
-                .clickable(interactionSource, null, enabled = enabled && !isTv, onClick = { toggleValue() })
-                .then(
-                    if (isTv) {
-                        Modifier.border(
-                            2.dp,
-                            when {
-                                !enabled -> MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
-                                isFocused -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                            },
-                            clipShape
-                        )
-                    } else {
-                        Modifier
-                    }
-                ),
-            shape = clipShape,
-            color = MaterialTheme.colorScheme.surfaceColorAtElevation(
-                if (isTv) {
-                    if (isFocused) 4.dp else 3.dp
-                } else {
-                    3.dp
-                }
-            ),
-            tonalElevation = if (isTv) {
-                if (isFocused) 2.dp else 1.dp
-            } else {
-                0.dp
+        TvSelectableSurface(
+            onActivate = {
+                switchValue = !switchValue
+                onValueChange(switchValue)
             },
-            shadowElevation = 0.dp
+            modifier = modifier.padding(paddingValues).clip(clipShape),
+            shape = clipShape,
+            enabled = enabled,
+            tvFocusedElevation = 4.dp,
+            tvUnfocusedElevation = 3.dp,
+            nonTvElevation = 3.dp,
+            tvFocusedTonalElevation = 2.dp,
+            tvUnfocusedTonalElevation = 1.dp
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.padding(10.dp).weight(1f), horizontalAlignment = Alignment.Start) {
@@ -167,44 +108,12 @@ object Toggles {
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         choices.forEach { choice ->
-                            val interactionSource = remember { MutableInteractionSource() }
-                            var isFocused by remember { mutableStateOf(false) }
-                            val focusRequester = remember { FocusRequester() }
-                            val scope = rememberCoroutineScope()
-                            Surface(
+                            TvSelectableSurface(
+                                onActivate = {
+                                    currentValue = choice
+                                    onValueChange(currentValue)
+                                },
                                 modifier = Modifier.fillMaxWidth()
-                                    .focusRequester(focusRequester)
-                                    .onFocusChanged { isFocused = it.isFocused }
-                                    .onPreviewKeyEvent {
-                                        if (
-                                            it.type == KeyEventType.KeyUp &&
-                                            it.key in arrayOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
-                                        ) {
-                                            currentValue = choice
-                                            onValueChange(currentValue)
-                                            scope.launch { focusRequester.requestFocus() }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }
-                                    .focusable(interactionSource = interactionSource)
-                                    .clickable(interactionSource, null, enabled = !isTv) {
-                                        currentValue = choice
-                                        onValueChange(currentValue)
-                                    }
-                                    .border(
-                                        2.dp,
-                                        if (isFocused) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                                        },
-                                        AppShapes.large
-                                    ),
-                                shape = AppShapes.large,
-                                color = MaterialTheme.colorScheme.surfaceColorAtElevation(if (isFocused) 4.dp else 2.dp),
-                                tonalElevation = if (isFocused) 2.dp else 0.dp
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),

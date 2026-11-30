@@ -3,7 +3,6 @@ package moe.styx.common.compose.threads
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import moe.styx.common.Platform
 import moe.styx.common.compose.http.Endpoints
 import moe.styx.common.compose.http.login
 import moe.styx.common.compose.http.sendObjectWithResponse
@@ -12,7 +11,6 @@ import moe.styx.common.data.ClientHeartbeat
 import moe.styx.common.data.MediaActivity
 import moe.styx.common.extension.eqI
 import moe.styx.common.json
-import moe.styx.common.util.Log
 import moe.styx.common.util.launchGlobal
 
 object Heartbeats : LifecycleTrackedJob() {
@@ -45,13 +43,5 @@ object Heartbeats : LifecycleTrackedJob() {
             else
                 delay(3000)
         }
-    }
-
-    fun start() {
-        if (Platform.current != Platform.JVM) {
-            Log.w("Heartbeats::start") { "This function is not designed for use outside of Desktop applications." }
-            return
-        }
-        startTrackedJob()
     }
 }

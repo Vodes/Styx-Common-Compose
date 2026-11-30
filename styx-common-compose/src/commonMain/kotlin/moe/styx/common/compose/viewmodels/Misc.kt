@@ -90,7 +90,7 @@ abstract class OverviewViewModel : ScreenModel {
                     versions = fetchVersions(versionCheckURL)
                     attempts++
                 }
-                versions.sortedDescending()
+                versions = versions.sortedDescending()
                 val appVersion = AppContextImpl.appConfig().appVersion.toVersion(false)
                 val latestVersion = versions.firstOrNull { !it.isPreRelease }
                 val latestPreRelease = versions.firstOrNull { it.isPreRelease }

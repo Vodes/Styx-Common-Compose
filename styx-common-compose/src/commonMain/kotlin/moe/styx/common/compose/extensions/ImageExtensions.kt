@@ -1,11 +1,14 @@
 package moe.styx.common.compose.extensions
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.painter.Painter
 import io.kamel.core.Resource
 import io.kamel.core.config.KamelConfig
 import io.kamel.core.config.httpUrlFetcher
 import io.kamel.core.config.takeFrom
+import io.kamel.image.asyncPainterResource
 import io.kamel.image.config.Default
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -62,8 +65,15 @@ fun Image.getPath(): Path {
     return ImageCache.cacheDir / getFileName()
 }
 
+internal expect fun Path.toKamelResourceData(): Any
+
 @Composable
-expect fun Image.getPainter(): Resource<Painter>
+fun Image.getPainter(): Resource<Painter> {
+    val resourceData: Any = remember(GUID, hasWEBP, hasJPG, hasPNG, externalURL) {
+        if (isCached()) getPath().toKamelResourceData() else Url(getURL())
+    }
+    return asyncPainterResource(resourceData, key = GUID, filterQuality = FilterQuality.Low)
+}
 
 
 /**

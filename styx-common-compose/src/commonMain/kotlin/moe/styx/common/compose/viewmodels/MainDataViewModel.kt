@@ -33,6 +33,7 @@ import kotlin.time.toDuration
 class MainDataViewModel : ScreenModel {
     private val _storageFlow = MutableStateFlow(MainDataViewModelStorage())
     val storageFlow: StateFlow<MainDataViewModelStorage> = _storageFlow.asStateFlow()
+    private var storageRevision = 0L
 
     val loadingStateFlow = Storage.loadingProgress.stateIn(screenModelScope, SharingStarted.WhileSubscribed(2000), "")
     private val _isLoadingStateFlow = MutableStateFlow(false)
@@ -84,7 +85,8 @@ class MainDataViewModel : ScreenModel {
 
     private suspend fun emitCachedStorageSnapshot() {
         Log.d { "Loading cached storage snapshot..." }
-        _storageFlow.emit(withContext(Dispatchers.IO) { getUpdatedStorage() })
+        val nextRevision = ++storageRevision
+        _storageFlow.emit(withContext(Dispatchers.IO) { getUpdatedStorage(revision = nextRevision) })
     }
 
     fun updateData(forceUpdate: Boolean = false, updateStores: Boolean = false) = screenModelScope.launch {
@@ -95,15 +97,16 @@ class MainDataViewModel : ScreenModel {
             Storage.refreshData()
         } else
             Log.d { "Updating storage without stores..." }
-        val previousUpdated = _storageFlow.value.updated
+        val previous = _storageFlow.value
+        val nextRevision = if (forceUpdate) ++storageRevision else previous.revision
         val nextStorage = withContext(Dispatchers.IO) {
-            if (forceUpdate) getUpdatedStorage()
-            else getUpdatedStorage(previousUpdated)
+            if (forceUpdate) getUpdatedStorage(revision = nextRevision)
+            else getUpdatedStorage(previous.updated, nextRevision)
         }
         _storageFlow.emit(nextStorage)
     }
 
-    private suspend fun getUpdatedStorage(unixSeconds: Long? = null): MainDataViewModelStorage = coroutineScope {
+    private suspend fun getUpdatedStorage(unixSeconds: Long? = null, revision: Long = 0L): MainDataViewModelStorage = coroutineScope {
         val mediaDeferred = async { Stores.mediaStore.getOrEmpty() }
         val entryDeferred = async { Stores.entryStore.getOrEmpty() }
         val imageDeferred = async { Stores.imageStore.getOrEmpty() }
@@ -129,7 +132,8 @@ class MainDataViewModel : ScreenModel {
             scheduleDeferred.await(),
             proxyServers,
             prefsDeferred.await(),
-            unixSeconds ?: currentUnixSeconds()
+            unixSeconds ?: currentUnixSeconds(),
+            revision
         )
     }
 
@@ -239,8 +243,6 @@ data class MediaStorage(
 ) {
     fun hasPrequel(): Boolean = prequel != null && prequelImage != null
     fun hasSequel(): Boolean = sequel != null && sequelImage != null
-    fun prequelPair(): Pair<Media, Image?> = prequel!! to prequelImage
-    fun sequelPair(): Pair<Media, Image?> = sequel!! to sequelImage
 }
 
 data class MainDataViewModelStorage(
@@ -253,7 +255,8 @@ data class MainDataViewModelStorage(
     val scheduleList: List<MediaSchedule> = emptyList(),
     val proxyServerList: List<ProxyServer> = emptyList(),
     val userMediaPreferences: List<UserMediaPreferences> = emptyList(),
-    val updated: Long = 0L
+    val updated: Long = 0L,
+    val revision: Long = 0L
 ) {
     val mediaById: Map<String, Media> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         mediaList.associateFirstBy { it.GUID.lowercase() }
@@ -279,14 +282,23 @@ data class MainDataViewModelStorage(
     val preferencesByMediaId: Map<String, UserMediaPreferences> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         userMediaPreferences.associateFirstBy { it.mediaID.lowercase() }
     }
+    val unseenCountByMediaId: Map<String, Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        entriesByMediaId.mapValues { (_, entries) ->
+            entries.count { entry ->
+                val watched = watchedByEntryId[entry.GUID.lowercase()]
+                watched == null || watched.maxProgress < 85F
+            }
+        }
+    }
 
     override fun hashCode() =
-        (updated + mediaList.size + entryList.size + imageList.size + categoryList.size + favouritesList.size + watchedList.size + scheduleList.size + proxyServerList.size + userMediaPreferences.size).hashCode()
+        (updated + revision + mediaList.size + entryList.size + imageList.size + categoryList.size + favouritesList.size + watchedList.size + scheduleList.size + proxyServerList.size + userMediaPreferences.size).hashCode()
 
     override fun equals(other: Any?): Boolean {
         if (other !is MainDataViewModelStorage)
             return super.equals(other)
         return updated == other.updated &&
+                revision == other.revision &&
                 mediaList.size == other.mediaList.size &&
                 entryList.size == other.entryList.size &&
                 imageList.size == other.imageList.size &&

@@ -24,18 +24,21 @@ fun FavouriteIconButton(
     val isFav = remember(mainDataViewModelStorage.favouritesList, media.GUID) {
         mainDataViewModelStorage.favouriteByMediaId[media.GUID.lowercase()] != null
     }
-    IconButton({
-        launchThreaded {
-            val jobs = if (!isFav)
-                RequestQueue.addFav(media)
-            else
-                RequestQueue.removeFav(media)
-            jobs?.let {
-                it.first.join()
-                mainDataViewModel.updateData(true)
+    IconButton(
+        onClick = {
+            launchThreaded {
+                val jobs = if (!isFav)
+                    RequestQueue.addFav(media)
+                else
+                    RequestQueue.removeFav(media)
+                jobs?.let {
+                    it.first.join()
+                    mainDataViewModel.updateData(true)
+                }
             }
-        }
-    }) {
+        },
+        modifier = modifier
+    ) {
         if (isFav)
             Icon(Icons.Filled.Star, "Fav")
         else

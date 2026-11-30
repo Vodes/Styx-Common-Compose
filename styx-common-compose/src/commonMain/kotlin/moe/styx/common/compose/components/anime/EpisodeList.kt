@@ -169,7 +169,7 @@ fun EpisodeList(
                                 }
                                 .dynamicClick(regularClick = {
                                     if (!showSelection.value)
-                                        onPlay(entry)
+                                        failedToPlayMessage = onPlay(entry)
                                     else
                                         if (selected.contains(entry.GUID))
                                             selected.remove(entry.GUID)
@@ -228,7 +228,7 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
                 }
                 sm.screenModelScope.launch {
                     job.join()
-                    sm.updateData(true).joinAndSyncProgress(selectedEntries.maxByOrNull { it.entryNumber }!!, sm)
+                    sm.updateData(true).joinAndSyncProgress(selectedEntries.maxByOrNull { it.entryNumber.toDoubleOrNull() ?: 0.0 }!!, sm)
                 }
             }
             IconButtonWithTooltip(Icons.Default.VisibilityOff, "Set Unwatched") {
@@ -244,7 +244,7 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
                 }
                 sm.screenModelScope.launch {
                     job.join()
-                    sm.updateData(true).joinAndSyncProgress(selectedEntries.maxByOrNull { it.entryNumber }!!, sm)
+                    sm.updateData(true).joinAndSyncProgress(selectedEntries.maxByOrNull { it.entryNumber.toDoubleOrNull() ?: 0.0 }!!, sm)
                 }
             }
 

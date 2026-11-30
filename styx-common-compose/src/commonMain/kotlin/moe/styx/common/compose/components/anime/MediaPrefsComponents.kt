@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import moe.styx.common.compose.components.buttons.IconButtonWithTooltip
 import moe.styx.common.compose.http.login
 import moe.styx.common.compose.threads.RequestQueue
@@ -21,20 +22,57 @@ import moe.styx.common.util.launchThreaded
 
 @Composable
 fun MediaPreferencesIconButton(preferences: MediaPreferences?, media: Media, mainvm: MainDataViewModel) {
+    val upstreamPrefs = preferences ?: MediaPreferences(null, null, null, null, null)
     var expanded by remember { mutableStateOf(false) }
+    var localPrefs by remember(media.GUID) { mutableStateOf(upstreamPrefs) }
+    var pendingSubmit by remember(media.GUID) { mutableStateOf<MediaPreferences?>(null) }
+    var savedTarget by remember(media.GUID) { mutableStateOf<MediaPreferences?>(null) }
+
+    LaunchedEffect(upstreamPrefs) {
+        if (pendingSubmit == null && (savedTarget == null || upstreamPrefs == savedTarget)) {
+            savedTarget = null
+            localPrefs = upstreamPrefs
+        }
+    }
+
+    fun flushPending() {
+        val target = pendingSubmit ?: return
+        pendingSubmit = null
+        if (target == upstreamPrefs && savedTarget == null) {
+            return
+        }
+        savedTarget = target
+        val new = UserMediaPreferences(login?.userID ?: "", media.GUID, target)
+        launchThreaded {
+            RequestQueue.updateMediaPreference(new)?.first?.join()
+            mainvm.updateData(true)
+        }
+    }
+
+    LaunchedEffect(pendingSubmit) {
+        if (pendingSubmit != null) {
+            delay(600L)
+            flushPending()
+        }
+    }
+
+    DisposableEffect(media.GUID) {
+        onDispose { flushPending() }
+    }
+
     IconButtonWithTooltip(Icons.Default.Tune, "Open media preferences") {
         expanded = !expanded
     }
     MediaPreferencesDropdown(
         expanded = expanded,
-        onDismiss = { expanded = false },
-        preferences = preferences ?: MediaPreferences(null, null, null, null, null),
+        onDismiss = {
+            expanded = false
+            flushPending()
+        },
+        preferences = localPrefs,
         onUpdatePrefs = { prefs ->
-            val new = UserMediaPreferences(login?.userID ?: "", media.GUID, prefs)
-            launchThreaded {
-                RequestQueue.updateMediaPreference(new)?.first?.join()
-                mainvm.updateData(true)
-            }
+            localPrefs = prefs
+            pendingSubmit = prefs
         })
 }
 
