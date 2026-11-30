@@ -20,11 +20,19 @@ import moe.styx.common.compose.extensions.getTargetTime
 import moe.styx.common.compose.navigation.rememberNavigatorScreenModel
 import moe.styx.common.compose.utils.LocalGlobalNavigator
 import moe.styx.common.compose.viewmodels.MainDataViewModel
+import moe.styx.common.data.Image
 import moe.styx.common.data.Media
+import moe.styx.common.data.MediaSchedule
 import moe.styx.common.data.ScheduleWeekday
 import moe.styx.common.extension.capitalize
-import moe.styx.common.extension.eqI
 import moe.styx.common.extension.padString
+
+private data class ScheduleDisplayItem(
+    val schedule: MediaSchedule,
+    val media: Media,
+    val image: Image?,
+    val formattedTime: String
+)
 
 @Composable
 fun ScheduleViewComponent(
@@ -38,24 +46,33 @@ fun ScheduleViewComponent(
     val sm = nav.rememberNavigatorScreenModel("main-vm") { MainDataViewModel() }
     val storage by sm.storageFlow.collectAsState()
 
-    val days = ScheduleWeekday.entries.toTypedArray()
-    val mapped = remember {
-        days.map { day ->
-            day to storage.scheduleList.filter { it.getTargetTime().dayOfWeek == day.dayOfWeek() }
-                .mapNotNull {
-                    val res = storage.mediaList.find { m -> m.GUID eqI it.mediaID }
-                    res?.let { m -> it to m }
-                }.sortedWith(compareBy({ it.first.hour }, { it.first.minute }, { it.second.name }))
-        }.filter { it.second.isNotEmpty() }
-    }
-    val images = remember {
-        storage.imageList.filter { img -> mapped.find { it.second.find { it.second.thumbID eqI img.GUID } != null } != null }
+    val mapped = remember(storage.scheduleList, storage.mediaList, storage.imageList) {
+        val mediaById = storage.mediaById
+        val imageById = storage.imageById
+        val byDayOfWeek = HashMap<io.islandtime.DayOfWeek, MutableList<ScheduleDisplayItem>>()
+        for (schedule in storage.scheduleList) {
+            val media = mediaById[schedule.mediaID.lowercase()] ?: continue
+            val target = schedule.getTargetTime()
+            val formattedTime = "${target.hour.padString(2)}:${target.minute.padString(2)}"
+            val image = media.thumbID?.let { imageById[it.lowercase()] }
+            byDayOfWeek.getOrPut(target.dayOfWeek) { mutableListOf() }
+                .add(ScheduleDisplayItem(schedule, media, image, formattedTime))
+        }
+        ScheduleWeekday.entries.mapNotNull { day ->
+            val itemsForDay = byDayOfWeek[day.dayOfWeek()]
+            if (itemsForDay.isNullOrEmpty()) {
+                null
+            } else {
+                itemsForDay.sortWith(compareBy({ it.schedule.hour }, { it.schedule.minute }, { it.media.name }))
+                day to itemsForDay.toList()
+            }
+        }
     }
 
     AnimatedVisibility(mapped.isNotEmpty()) {
         LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding) {
             mapped.forEachIndexed { index, mappedDay ->
-                item {
+                item(key = "day-${mappedDay.first.name}", contentType = "day-header") {
                     Column {
                         if (index != 0)
                             HorizontalDivider(
@@ -71,26 +88,28 @@ fun ScheduleViewComponent(
                         )
                     }
                 }
-                items(mappedDay.second, key = { it.second.GUID }) { mediaPair ->
-                    val (schedule, media) = mediaPair
+                items(
+                    mappedDay.second,
+                    key = { it.media.GUID },
+                    contentType = { "schedule-item" }
+                ) { item ->
                     Column(itemColModifier.fillMaxWidth()) {
-                        val target = schedule.getTargetTime()
                         Text(
-                            "${target.hour.padString(2)}:${target.minute.padString(2)}",
+                            item.formattedTime,
                             modifier = Modifier.padding(6.dp),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Column(Modifier.padding(6.dp, 1.dp)) {
                             AnimeListItem(
-                                media,
-                                images.find { it.GUID eqI media.thumbID },
-                                schedule.finalEpisodeCount
-                            ) { onClick(media) }
+                                item.media,
+                                item.image,
+                                item.schedule.finalEpisodeCount
+                            ) { onClick(item.media) }
                         }
                     }
                 }
                 if (index == mapped.size - 1)
-                    item { Spacer(Modifier.height(5.dp)) }
+                    item(key = "bottom-spacer", contentType = "bottom-spacer") { Spacer(Modifier.height(5.dp)) }
             }
         }
     }

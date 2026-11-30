@@ -18,16 +18,13 @@ import moe.styx.common.compose.threads.Heartbeats
 import moe.styx.common.data.ActiveUser
 import moe.styx.common.data.Media
 import moe.styx.common.data.MediaEntry
-import moe.styx.common.extension.eqI
 import moe.styx.common.extension.toBoolean
 
 @Composable
 fun OnlineUsersIcon(onClickMedia: (Media) -> Unit) {
     var showUserDropDown by remember { mutableStateOf(false) }
     val users by Heartbeats.currentUserState.collectAsState()
-    val mediaList by Storage.stores.mediaStore.collectWithEmptyInitial()
-    val entryList by Storage.stores.entryStore.collectWithEmptyInitial()
-    val numUsers = users.distinctBy { it.user.GUID }.size
+    val numUsers = remember(users) { users.distinctBy { it.user.GUID }.size }
 
     UsersIconWithNum(numUsers) {
         showUserDropDown = if (showUserDropDown) false
@@ -40,8 +37,15 @@ fun OnlineUsersIcon(onClickMedia: (Media) -> Unit) {
     ) {
         Text("Online Users", Modifier.padding(7.dp, 10.dp), style = MaterialTheme.typography.titleLarge)
         HorizontalDivider(Modifier.fillMaxWidth().padding(10.dp, 0.dp, 10.dp, 8.dp), thickness = 3.dp)
-        UserListComponent(users, mediaList, entryList, onClickMedia)
+        OnlineUsersDropdownContent(users, onClickMedia)
     }
+}
+
+@Composable
+private fun OnlineUsersDropdownContent(users: List<ActiveUser>, onClickMedia: (Media) -> Unit) {
+    val mediaList by Storage.stores.mediaStore.collectWithEmptyInitial()
+    val entryList by Storage.stores.entryStore.collectWithEmptyInitial()
+    UserListComponent(users, mediaList, entryList, onClickMedia)
 }
 
 @Composable
@@ -57,7 +61,18 @@ fun UsersIconWithNum(num: Int, onClick: () -> Unit) {
 
 @Composable
 fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryList: List<MediaEntry>, onClickMedia: (Media) -> Unit) {
-    userList.forEachIndexed { index, user ->
+    val resolvedUsers = remember(userList, mediaList, entryList) {
+        val hasActivity = userList.any { it.mediaActivity != null }
+        val entryById = if (hasActivity) entryList.associateBy { it.GUID.lowercase() } else emptyMap()
+        val mediaById = if (hasActivity) mediaList.associateBy { it.GUID.lowercase() } else emptyMap()
+        userList.map { user ->
+            val activity = user.mediaActivity
+            val entry = activity?.mediaEntry?.lowercase()?.let(entryById::get)
+            val parentMedia = entry?.mediaID?.lowercase()?.let(mediaById::get)
+            Triple(user, entry, parentMedia)
+        }
+    }
+    resolvedUsers.forEachIndexed { index, (user, entry, parentMedia) ->
         if (index != 0)
             HorizontalDivider(Modifier.fillMaxWidth().padding(10.dp, 10.dp), thickness = 1.dp)
 
@@ -72,8 +87,6 @@ fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryL
             Column(Modifier.padding(10.dp, 0.dp)) {
                 Text(user.user.name, Modifier.padding(3.dp, 0.dp, 0.dp, 0.dp), style = MaterialTheme.typography.titleMedium)
                 if (user.mediaActivity != null) {
-                    val entry = entryList.find { it.GUID eqI user.mediaActivity?.mediaEntry }
-                    val parentMedia = mediaList.find { it.GUID eqI entry?.mediaID }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (user.mediaActivity!!.playing)
                             Icon(Icons.Filled.PlayArrow, "Playing", Modifier.size(30.dp).padding(0.dp, 0.dp, 10.dp, 0.dp))

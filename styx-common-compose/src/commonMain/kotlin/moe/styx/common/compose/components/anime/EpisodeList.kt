@@ -19,6 +19,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import moe.styx.common.compose.components.buttons.IconButtonWithTooltip
 import moe.styx.common.compose.components.misc.ScrollToTopContainer
@@ -59,16 +61,23 @@ fun EpisodeList(
     headerContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val nav = LocalGlobalNavigator.current
-    val associatedEntries = remember(storage) {
-        mediaStorage.entries.map { ent -> ent to storage.watchedList.find { it.entryID eqI ent.GUID } }
+    val associatedEntries = remember(storage.watchedList, mediaStorage.entries) {
+        val watchedByEntryId = storage.watchedByEntryId
+        mediaStorage.entries.map { ent -> ent to watchedByEntryId[ent.GUID.lowercase()] }
     }
 
     val downloaded by Storage.stores.downloadedStore.collectWithEmptyInitial()
+    val downloadedIds = remember(downloaded) {
+        downloaded.mapTo(HashSet(downloaded.size)) { it.entryID.lowercase() }
+    }
     val downloadQueue by DownloadQueue.queuedEntries.collectAsState()
-    val currentlyDownloading by DownloadQueue.currentDownload.collectAsState()
+    val queuedIds = remember(downloadQueue) { downloadQueue.toHashSet() }
+    val activeDownloadEntryId by remember {
+        DownloadQueue.currentDownload.map { it?.entryID }.distinctUntilChanged()
+    }.collectAsState(null)
     Column(Modifier.fillMaxHeight().fillMaxWidth()) {
         val selected = remember { mutableStateListOf<String>() }
-        if (!showSelection.value)
+        if (!showSelection.value && selected.isNotEmpty())
             selected.clear()
         AnimatedVisibility(showSelection.value) { SelectedCard(selected, mediaStorage.entries) }
 
@@ -115,43 +124,61 @@ fun EpisodeList(
         ) {
             LazyColumn(state = lazyListState) {
                 if (headerContent != null) {
-                    item("header") {
+                    item(key = "header", contentType = "header") {
                         Column(Modifier.fillMaxWidth()) { headerContent() }
                     }
                 }
-                itemsIndexed(associatedEntries, key = { _, item -> item.first.GUID }) { idx, item ->
-                    val isDownloaded =
-                        remember(downloaded) { downloaded.find { it.entryID eqI item.first.GUID } != null }
+                itemsIndexed(
+                    associatedEntries,
+                    key = { _, item -> item.first.GUID },
+                    contentType = { _, _ -> "episode" }
+                ) { idx, item ->
+                    val entry = item.first
+                    val isDownloaded = entry.GUID.lowercase() in downloadedIds
+                    val isInQueue = entry.GUID in queuedIds
+                    val isActivelyDownloading = activeDownloadEntryId == entry.GUID
                     Column(Modifier.fillMaxWidth()) {
-                        val showMediaInfoUnit = {
-                            showMediaInfoDialog = true
-                            selectedMedia = item.first
+                        val showMediaInfoUnit = remember(entry, canShowMediaInfo) {
+                            if (canShowMediaInfo) {
+                                {
+                                    showMediaInfoDialog = true
+                                    selectedMedia = entry
+                                }
+                            } else {
+                                null
+                            }
+                        }
+                        val rowDownloadProgress = if (isActivelyDownloading) {
+                            val current by DownloadQueue.currentDownload.collectAsState()
+                            current?.takeIf { it.entryID == entry.GUID }
+                        } else {
+                            null
                         }
                         EpisodeListItem(
-                            item.first, item.second,
+                            entry, item.second,
                             showSelection.value, selected,
                             isDownloaded,
-                            downloadQueue.contains(item.first.GUID),
-                            currentlyDownloading?.let { if (it.entryID != item.first.GUID) null else it },
+                            isInQueue,
+                            rowDownloadProgress,
                             Modifier.defaultMinSize(0.dp, 75.dp)
                                 .focusRequester(focusRequesters[idx])
                                 .onFocusChanged {
                                     if (it.isFocused) {
-                                        onEntryFocused?.invoke(item.first, idx)
+                                        onEntryFocused?.invoke(entry, idx)
                                     }
                                 }
                                 .dynamicClick(regularClick = {
                                     if (!showSelection.value)
-                                        onPlay(item.first)
+                                        onPlay(entry)
                                     else
-                                        if (selected.contains(item.first.GUID))
-                                            selected.remove(item.first.GUID)
+                                        if (selected.contains(entry.GUID))
+                                            selected.remove(entry.GUID)
                                         else
-                                            selected.add(item.first.GUID)
+                                            selected.add(entry.GUID)
                                 }) {
                                     showSelection.value = !showSelection.value
                                 },
-                            onMediaInfoClick = if (canShowMediaInfo) showMediaInfoUnit else null
+                            onMediaInfoClick = showMediaInfoUnit
                         )
                         if (idx != associatedEntries.size - 1) {
                             HorizontalDivider(
@@ -164,7 +191,7 @@ fun EpisodeList(
                 }
 
                 if (associatedEntries.size >= 18) {
-                    item {
+                    item(key = "bottom-spacer", contentType = "spacer") {
                         Spacer(Modifier.height(25.dp))
                     }
                 }
@@ -179,6 +206,7 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
     val sm = nav.rememberNavigatorScreenModel("main-vm") { MainDataViewModel() }
     val downloaded by Storage.stores.downloadedStore.collectWithEmptyInitial()
     val queued by DownloadQueue.queuedEntries.collectAsState()
+    val entriesById = remember(entries) { entries.associateBy { it.GUID.lowercase() } }
     ElevatedCard(Modifier.padding(4.dp).fillMaxWidth().height(30.dp)) {
         Row {
             Text(
@@ -188,33 +216,35 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
             IconButtonWithTooltip(Icons.Default.Visibility, "Set Watched") {
                 if (selected.isEmpty())
                     return@IconButtonWithTooltip
-                val entries = selected.mapNotNull { id -> entries.find { id eqI it.GUID } }
-                val job = if (entries.size == 1) {
-                    val entry = entries.first()
+                val selectedEntries = selected.mapNotNull { id -> entriesById[id.lowercase()] }
+                if (selectedEntries.isEmpty()) return@IconButtonWithTooltip
+                val job = if (selectedEntries.size == 1) {
+                    val entry = selectedEntries.first()
                     RequestQueue.updateWatched(
                         MediaWatched(entry.GUID, login?.userID ?: "", currentUnixSeconds(), 0, 0F, 100F)
                     ).first
                 } else {
-                    RequestQueue.addMultipleWatched(entries)
+                    RequestQueue.addMultipleWatched(selectedEntries)
                 }
                 sm.screenModelScope.launch {
                     job.join()
-                    sm.updateData(true).joinAndSyncProgress(entries.maxByOrNull { it.entryNumber }!!, sm)
+                    sm.updateData(true).joinAndSyncProgress(selectedEntries.maxByOrNull { it.entryNumber }!!, sm)
                 }
             }
             IconButtonWithTooltip(Icons.Default.VisibilityOff, "Set Unwatched") {
                 if (selected.isEmpty())
                     return@IconButtonWithTooltip
-                val entries = selected.mapNotNull { id -> entries.find { id eqI it.GUID } }
-                val job = if (entries.size == 1) {
-                    val entry = entries.first()
+                val selectedEntries = selected.mapNotNull { id -> entriesById[id.lowercase()] }
+                if (selectedEntries.isEmpty()) return@IconButtonWithTooltip
+                val job = if (selectedEntries.size == 1) {
+                    val entry = selectedEntries.first()
                     RequestQueue.removeWatched(entry).first
                 } else {
-                    RequestQueue.removeMultipleWatched(entries)
+                    RequestQueue.removeMultipleWatched(selectedEntries)
                 }
                 sm.screenModelScope.launch {
                     job.join()
-                    sm.updateData(true).joinAndSyncProgress(entries.maxByOrNull { it.entryNumber }!!, sm)
+                    sm.updateData(true).joinAndSyncProgress(selectedEntries.maxByOrNull { it.entryNumber }!!, sm)
                 }
             }
 
@@ -222,19 +252,20 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
                 if (selected.isEmpty())
                     return@IconButtonWithTooltip
                 if (selected.size == 1) {
-                    val entry = entries.find { selected.first() eqI it.GUID }
+                    val entry = entriesById[selected.first().lowercase()]
                     if (entry == null)
                         return@IconButtonWithTooltip
                     DownloadQueue.addToQueue(entry)
                 } else {
-                    DownloadQueue.addToQueue(selected.mapNotNull { id -> entries.find { id eqI it.GUID } })
+                    DownloadQueue.addToQueue(selected.mapNotNull { id -> entriesById[id.lowercase()] })
                 }
             }
             IconButtonWithTooltip(Icons.Default.Delete, "Delete Downloaded") {
                 if (selected.isEmpty())
                     return@IconButtonWithTooltip
 
-                val currentSelected = selected.mapNotNull { id -> entries.find { id eqI it.GUID } }
+                val downloadedByEntryId = downloaded.associateBy { it.entryID.lowercase() }
+                val currentSelected = selected.mapNotNull { id -> entriesById[id.lowercase()] }
                 currentSelected.forEach { entry ->
                     if (queued.contains(entry.GUID)) {
                         launchThreaded {
@@ -243,7 +274,7 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
                             )
                         }
                     }
-                    val downloadedEntry = downloaded.find { it.entryID eqI entry.GUID }
+                    val downloadedEntry = downloadedByEntryId[entry.GUID.lowercase()]
                     if (downloadedEntry != null) {
                         SYSTEMFILES.delete(downloadedEntry.okioPath)
                     }

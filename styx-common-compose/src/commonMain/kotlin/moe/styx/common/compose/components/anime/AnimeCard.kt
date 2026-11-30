@@ -26,35 +26,49 @@ import moe.styx.common.data.Media
 import moe.styx.common.data.MediaEntry
 import moe.styx.common.data.MediaWatched
 
+private val BadgeShape = RoundedCornerShape(40)
+
+private fun countUnseenEntries(
+    mediaId: String,
+    entryList: List<MediaEntry>,
+    watchedEntries: List<MediaWatched>
+): Int {
+    val completedIds = watchedEntries.asSequence()
+        .filter { it.maxProgress >= 85F }
+        .mapTo(HashSet()) { it.entryID }
+    return entryList.count { it.mediaID == mediaId && it.GUID !in completedIds }
+}
+
 @Composable
 fun AnimeCard(
     mediaImagePair: Pair<Media, Image?>,
     showUnseenBadge: Boolean = false,
     watchedEntries: List<MediaWatched> = emptyList(),
     entryList: List<MediaEntry> = emptyList(),
+    unseenCount: Int? = null,
     onClick: () -> Unit
 ) {
     val (media, image) = mediaImagePair
-    val showNamesAllTheTime by remember { mutableStateOf(settings["display-names", false]) }
-    val entries = if (showUnseenBadge) {
-        entryList.filter { it.mediaID == media.GUID }
-            .associateWith { m -> watchedEntries.find { it.entryID == m.GUID } }
-            .filter { (it.value?.maxProgress ?: 0F) < 85F }
-    } else
-        emptyMap()
+    val showNamesAllTheTime = remember { settings["display-names", false] }
+    val effectiveUnseenCount = unseenCount ?: remember(showUnseenBadge, media.GUID, entryList, watchedEntries) {
+        if (showUnseenBadge) countUnseenEntries(media.GUID, entryList, watchedEntries) else 0
+    }
     val painter = image?.getPainter()
     Card(modifier = Modifier.padding(2.dp).aspectRatio(0.71F), onClick = onClick) {
-        var showName by remember { mutableStateOf(showNamesAllTheTime) }
-        val shadowAlpha: Float by animateFloatAsState(if (showName) 0.8f else 0f)
-        val textAlpha: Float by animateFloatAsState(if (showName) 1.0f else 0f)
-        Box(contentAlignment = Alignment.Center) {
+        val showNameState = remember { mutableStateOf(showNamesAllTheTime) }
+        Box(
+            modifier = Modifier.desktopPointerEvent(
+                { showNameState.value = !showNamesAllTheTime },
+                { showNameState.value = showNamesAllTheTime }
+            ),
+            contentAlignment = Alignment.Center
+        ) {
             if (image != null && painter != null) {
                 KamelImage(
                     { painter },
                     contentDescription = media.name,
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier.padding(2.dp).align(Alignment.Center)
-                        .desktopPointerEvent({ showName = !showNamesAllTheTime }, { showName = showNamesAllTheTime })
                         .clip(AppShapes.medium),
                     animationSpec = tween(),
                     onLoading = { CircularProgressIndicator(progress = { it }) }
@@ -62,39 +76,53 @@ fun AnimeCard(
             }
             if (showUnseenBadge) {
                 androidx.compose.animation.AnimatedVisibility(
-                    entries.isNotEmpty(),
+                    effectiveUnseenCount > 0,
                     Modifier.align(Alignment.TopEnd).zIndex(3f),
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
-                    if (entries.isNotEmpty()) {
-                        AnimeCardBadge(entries.size)
+                    if (effectiveUnseenCount > 0) {
+                        AnimeCardBadge(effectiveUnseenCount)
                     }
                 }
             }
-            if (showName || textAlpha > 0) {
-                AnimeCardName(
-                    Modifier.desktopPointerEvent({ showName = !showNamesAllTheTime }, { showName = showNamesAllTheTime }),
-                    shadowAlpha,
-                    textAlpha,
-                    media.name
-                )
-            }
+            AnimeCardNameOverlay(
+                showNameState = showNameState,
+                mediaName = media.name
+            )
         }
+    }
+}
+
+@Composable
+private fun BoxScope.AnimeCardNameOverlay(
+    showNameState: State<Boolean>,
+    mediaName: String
+) {
+    val showName = showNameState.value
+    val shadowAlpha: Float by animateFloatAsState(if (showName) 0.8f else 0f)
+    val textAlpha: Float by animateFloatAsState(if (showName) 1.0f else 0f)
+    if (showName || textAlpha > 0f) {
+        AnimeCardName(
+            Modifier,
+            shadowAlpha,
+            textAlpha,
+            mediaName
+        )
     }
 }
 
 @Composable
 internal fun AnimeCardBadge(num: Int, modifier: Modifier = Modifier) {
     ElevatedCard(
-        modifier.clip(RoundedCornerShape(40)).size(33.dp).padding(4.dp),
+        modifier.clip(BadgeShape).size(33.dp).padding(4.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondary)
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 num.toString(), softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                style = if (num.toString().length > 2) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                style = if (num >= 100) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondary,
                 modifier = Modifier.align(Alignment.Center)
             )

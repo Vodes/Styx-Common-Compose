@@ -33,37 +33,62 @@ fun ScrollToTopContainer(
     fabElevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
     content: @Composable BoxScope.() -> Unit
 ) {
-    var showScrollUpButton by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(scrollableState.isScrollInProgress) {
-        (scrollableState as? LazyListState)?.let { showScrollUpButton = it.firstVisibleItemIndex != 0 }
-        (scrollableState as? LazyGridState)?.let { showScrollUpButton = it.firstVisibleItemIndex != 0 }
-    }
-
     Box(modifier) {
-        AnimatedVisibility(
-            showScrollUpButton && enabled,
-            modifier = Modifier.zIndex(2f).align(Alignment.BottomEnd).padding(fabPadding),
-            enter = expandIn() + fadeIn(),
-            exit = shrinkOut() + fadeOut()
-        ) {
-            FloatingActionButton(
-                onClick = {
-                    scope.launch {
-                        (scrollableState as? LazyListState)?.animateScrollToItem(0)
-                        (scrollableState as? LazyGridState)?.animateScrollToItem(0)
-                    }
-                    showScrollUpButton = false
-                },
-                modifier = fabModifier,
-                shape = fabShape,
-                containerColor = fabContainerColor,
-                elevation = fabElevation,
-                contentColor = fabContentColor
-            ) {
-                Icon(imageVector = Icons.Default.ArrowUpward, contentDescription = "Scroll to top")
-            }
+        if (enabled) {
+            ScrollToTopFab(
+                scrollableState = scrollableState,
+                fabPadding = fabPadding,
+                fabModifier = fabModifier,
+                fabShape = fabShape,
+                fabContainerColor = fabContainerColor,
+                fabContentColor = fabContentColor,
+                fabElevation = fabElevation
+            )
         }
         content()
+    }
+}
+
+@Composable
+private fun BoxScope.ScrollToTopFab(
+    scrollableState: ScrollableState,
+    fabPadding: PaddingValues,
+    fabModifier: Modifier,
+    fabShape: Shape,
+    fabContainerColor: Color,
+    fabContentColor: Color,
+    fabElevation: FloatingActionButtonElevation
+) {
+    var showScrollUpButton by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(scrollableState) {
+        snapshotFlow { scrollableState.isScrollInProgress }.collect {
+            (scrollableState as? LazyListState)?.let { showScrollUpButton = it.firstVisibleItemIndex != 0 }
+            (scrollableState as? LazyGridState)?.let { showScrollUpButton = it.firstVisibleItemIndex != 0 }
+        }
+    }
+
+    AnimatedVisibility(
+        showScrollUpButton,
+        modifier = Modifier.zIndex(2f).align(Alignment.BottomEnd).padding(fabPadding),
+        enter = expandIn() + fadeIn(),
+        exit = shrinkOut() + fadeOut()
+    ) {
+        FloatingActionButton(
+            onClick = {
+                scope.launch {
+                    (scrollableState as? LazyListState)?.animateScrollToItem(0)
+                    (scrollableState as? LazyGridState)?.animateScrollToItem(0)
+                }
+                showScrollUpButton = false
+            },
+            modifier = fabModifier,
+            shape = fabShape,
+            containerColor = fabContainerColor,
+            elevation = fabElevation,
+            contentColor = fabContentColor
+        ) {
+            Icon(imageVector = Icons.Default.ArrowUpward, contentDescription = "Scroll to top")
+        }
     }
 }

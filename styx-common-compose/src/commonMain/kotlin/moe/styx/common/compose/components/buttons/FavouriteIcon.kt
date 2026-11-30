@@ -12,7 +12,6 @@ import moe.styx.common.compose.threads.RequestQueue
 import moe.styx.common.compose.viewmodels.MainDataViewModel
 import moe.styx.common.compose.viewmodels.MainDataViewModelStorage
 import moe.styx.common.data.Media
-import moe.styx.common.extension.eqI
 import moe.styx.common.util.launchThreaded
 
 @Composable
@@ -22,7 +21,9 @@ fun FavouriteIconButton(
     mainDataViewModelStorage: MainDataViewModelStorage,
     modifier: Modifier = Modifier
 ) {
-    val isFav = remember(mainDataViewModelStorage) { mainDataViewModelStorage.favouritesList.find { it.mediaID eqI media.GUID } != null }
+    val isFav = remember(mainDataViewModelStorage.favouritesList, media.GUID) {
+        mainDataViewModelStorage.favouriteByMediaId[media.GUID.lowercase()] != null
+    }
     IconButton({
         launchThreaded {
             val jobs = if (!isFav)

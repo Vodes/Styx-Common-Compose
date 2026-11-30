@@ -45,20 +45,26 @@ fun MediaNameListing(media: Media, modifier: Modifier = Modifier) {
 @Composable
 fun MediaGenreListing(media: Media, alwaysExpanded: Boolean = false) {
     var isExpanded by remember { mutableStateOf(alwaysExpanded) }
-    if (!media.genres.isNullOrBlank()) {
+    val genres = remember(media.genres) {
+        media.genres?.takeIf { it.isNotBlank() }?.split(",")?.map { it.trim() }.orEmpty()
+    }
+    val tags = remember(media.tags) {
+        media.tags?.takeIf { it.isNotBlank() }?.split(",")?.map { it.trim() }.orEmpty()
+    }
+    if (genres.isNotEmpty()) {
         FlowRow(Modifier.padding(5.dp), horizontalArrangement = Arrangement.Start, verticalArrangement = Arrangement.Center) {
-            for (genre in media.genres!!.split(",")) {
-                OutlinedText(genre.trim(), MaterialTheme.colorScheme.primary)
+            for (genre in genres) {
+                OutlinedText(genre, MaterialTheme.colorScheme.primary)
             }
-            if (!media.tags.isNullOrBlank() && !alwaysExpanded) {
+            if (tags.isNotEmpty() && !alwaysExpanded) {
                 ExpandIconButton(tooltip = "Show tags", tooltipExpanded = "Hide tags", isExpanded = isExpanded) { isExpanded = !isExpanded }
             }
         }
-        if (!media.tags.isNullOrBlank()) {
+        if (tags.isNotEmpty()) {
             AnimatedVisibility(isExpanded) {
                 FlowRow(Modifier.padding(5.dp, 1.dp)) {
-                    media.tags!!.split(",").forEach { tag ->
-                        OutlinedText(tag.trim(), MaterialTheme.colorScheme.secondary)
+                    for (tag in tags) {
+                        OutlinedText(tag, MaterialTheme.colorScheme.secondary)
                     }
                 }
             }

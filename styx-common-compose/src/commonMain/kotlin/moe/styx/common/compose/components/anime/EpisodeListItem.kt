@@ -46,11 +46,11 @@ fun LazyItemScope.EpisodeListItem(
     onMediaInfoClick: (() -> Unit)? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isHover by interactionSource.collectIsHoveredAsState()
     val preferGerman = remember { settings["prefer-german-metadata", false] }
     val showSummaries = remember { settings["display-ep-synopsis", false] }
     ListItem(
         headlineContent = {
+            val isHover by interactionSource.collectIsHoveredAsState()
             val title = if (!item.nameDE.isNullOrBlank() && preferGerman) item.nameDE else item.nameEN
             var textModifier = Modifier.padding(3.dp, 1.dp)
             if (isHover)
@@ -110,14 +110,16 @@ fun EpisodeListItemOverline(
     downloadProgress: DownloadProgress? = null,
     onMediaInfoClick: (() -> Unit)? = null
 ) {
+    val dateText = remember(item.timestamp) { item.timestamp.toDateString() }
+    val sizeText = remember(item.fileSize) { item.fileSize.readableSize() }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            item.timestamp.toDateString(),
+            dateText,
             Modifier.padding(5.dp, 0.dp, 0.dp, 4.dp).weight(1f),
             style = MaterialTheme.typography.labelMedium
         )
         Text(
-            item.fileSize.readableSize(),
+            sizeText,
             Modifier.padding(5.dp).let {
                 onMediaInfoClick?.let { onClick ->
                     it.clickable { onClick() }

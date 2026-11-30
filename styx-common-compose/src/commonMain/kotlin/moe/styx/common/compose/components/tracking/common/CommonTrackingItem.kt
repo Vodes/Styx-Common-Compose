@@ -35,6 +35,8 @@ import moe.styx.common.extension.toInt
 import pw.vodes.anilistkmp.graphql.type.ScoreFormat
 import kotlin.math.max
 
+private val CommonMediaListStatusNames = CommonMediaListStatus.entries.map { it.name }
+
 @Composable
 fun RemoteMediaComponent(
     title: String,
@@ -49,16 +51,17 @@ fun RemoteMediaComponent(
     var showStatusDialog by remember { mutableStateOf(false) }
     var showEpisodeDialog by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
+    val image = remember(imageURL) {
+        Image(
+            imageURL.substringAfterLast("/"),
+            hasJPG = false.toInt(),
+            hasWEBP = false.toInt(),
+            hasPNG = false.toInt(),
+            externalURL = imageURL
+        )
+    }
     ElevatedCard(elevation = CardDefaults.elevatedCardElevation(4.dp)) {
-        val isHover by interactionSource.collectIsHoveredAsState()
         Row(Modifier.hoverable(interactionSource)) {
-            val image = Image(
-                imageURL.substringAfterLast("/"),
-                hasJPG = false.toInt(),
-                hasWEBP = false.toInt(),
-                hasPNG = false.toInt(),
-                externalURL = imageURL
-            )
             val painter = image.getPainter()
             Box(
                 Modifier.padding(10.dp).clip(AppShapes.large).width(100.dp).heightIn(0.dp, 153.dp).fillMaxHeight().clickableNoIndicator {
@@ -76,17 +79,10 @@ fun RemoteMediaComponent(
 
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        modifier = Modifier.weight(1f).let {
-                            if (isHover)
-                                it.basicMarquee(repeatDelayMillis = 300)
-                            else
-                                it
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    HoverMarqueeTitle(
+                        title = title,
+                        interactionSource = interactionSource,
+                        modifier = Modifier.weight(1f)
                     )
                     IconButtonWithTooltip(Icons.Filled.OpenInNewOff, "Open website") {
                         openURI(remoteURL)
@@ -160,7 +156,7 @@ fun RemoteMediaComponent(
     if (showStatusDialog) {
         StatusDialog(
             status.status.name.capitalize(),
-            CommonMediaListStatus.entries.map { it.name },
+            CommonMediaListStatusNames,
             { showStatusDialog = false }) {
             onStatusUpdate(status.copy(status = CommonMediaListStatus.entries.find { s -> s.name eqI it }!!))
         }
@@ -176,6 +172,22 @@ fun RemoteMediaComponent(
             )
         }
     }
+}
+
+@Composable
+private fun HoverMarqueeTitle(
+    title: String,
+    interactionSource: MutableInteractionSource,
+    modifier: Modifier = Modifier
+) {
+    val isHover by interactionSource.collectIsHoveredAsState()
+    Text(
+        title,
+        modifier = if (isHover) modifier.basicMarquee(repeatDelayMillis = 300) else modifier,
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 @Composable

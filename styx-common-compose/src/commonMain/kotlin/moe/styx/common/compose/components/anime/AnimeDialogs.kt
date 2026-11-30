@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ fun FailedDialog(message: String, modifier: Modifier = Modifier, buttonModifier:
 @Composable
 fun MediaInfoDialog(mediaEntry: MediaEntry, onDismiss: () -> Unit) {
     val mediaInfos by Storage.stores.mediainfoStore.collectWithEmptyInitial()
-    val mediaInfo = mediaInfos.find { it.entryID eqI mediaEntry.GUID }
+    val mediaInfo = remember(mediaInfos, mediaEntry.GUID) { mediaInfos.find { it.entryID eqI mediaEntry.GUID } }
     BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = MaterialTheme.colorScheme.surface, shape = AppShapes.medium) {
             AnimatedVisibility(mediaInfo == null) {

@@ -20,9 +20,19 @@ import moe.styx.common.extension.toBoolean
 @Composable
 internal fun StatsSection(storage: MainDataViewModelStorage) {
     val chipColor = MaterialTheme.colorScheme.secondaryContainer.copy(0.6f)
-    val uniqueShows = remember { storage.mediaList.filter { it.isSeries.toBoolean() }.filter { it.prequel.isNullOrBlank() }.size }
-    val movies = remember { storage.mediaList.filter { !it.isSeries.toBoolean() }.size }
-    val episodes = remember { storage.entryList.size - movies }
+    val (uniqueShows, movies) = remember(storage.mediaList) {
+        var shows = 0
+        var movieCount = 0
+        for (media in storage.mediaList) {
+            if (media.isSeries.toBoolean()) {
+                if (media.prequel.isNullOrBlank()) shows++
+            } else {
+                movieCount++
+            }
+        }
+        shows to movieCount
+    }
+    val episodes = storage.entryList.size - movies
     Text("Stats", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(5.dp))
     FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
         BasicChip("Shows: $uniqueShows", Icons.Default.LiveTv, "Shows", chipColor)

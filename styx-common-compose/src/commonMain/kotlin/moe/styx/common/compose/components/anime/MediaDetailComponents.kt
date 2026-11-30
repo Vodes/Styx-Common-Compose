@@ -99,14 +99,19 @@ fun BigScalingCardImage(image: Resource<Painter>?, modifier: Modifier = Modifier
 
 @Composable
 fun MappingIcons(mediaStorage: MediaStorage, modifier: Modifier) {
-    val mappings = mediaStorage.media.decodeMapping() ?: return
-    val tmdbURL =
-        mappings.tmdbMappings.minByOrNull { it.remoteID }?.remoteID?.let { "https://themoviedb.org/${if (mediaStorage.media.isSeries.toBoolean()) "tv" else "movie"}/$it" }
+    val media = mediaStorage.media
+    val mappings = remember(media.GUID, media.metadataMap) { media.decodeMapping() } ?: return
+    val tmdbURL = remember(mappings, media.isSeries) {
+        mappings.tmdbMappings.minByOrNull { it.remoteID }?.remoteID?.let {
+            "https://themoviedb.org/${if (media.isSeries.toBoolean()) "tv" else "movie"}/$it"
+        }
+    }
     val nav = LocalGlobalNavigator.current
     var showAnilistSheet by remember { mutableStateOf(false) }
     var showMalSheet by remember { mutableStateOf(false) }
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val filter = remember(onSurface) { ColorFilter.tint(onSurface) }
     Row(Modifier.padding(0.dp, 0.dp, 0.dp, 15.dp), verticalAlignment = Alignment.CenterVertically) {
-        val filter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface)
         if (mappings.anilistMappings.isNotEmpty())
             Image(
                 painterResource(Res.drawable.al),
