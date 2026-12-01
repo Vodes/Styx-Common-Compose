@@ -22,7 +22,11 @@ data class SearchState(
     val sortType: SortType = SortType.ADDED,
     val sortDescending: Boolean = true
 ) {
-    fun filterMedia(mediaList: List<Media>, favourites: List<Favourite> = emptyList()): List<Media> {
+    fun filterMedia(
+        mediaList: List<Media>,
+        favourites: List<Favourite> = emptyList(),
+        minSearchLength: Int = 3
+    ): List<Media> {
         val lowerSearch = search.trim().lowercase()
         val filterCategories = favourites.isEmpty() && selectedCategories.isNotEmpty()
         val selectedCategoryIds = if (filterCategories) {
@@ -36,7 +40,7 @@ data class SearchState(
         } else {
             null
         }
-        val filterSearch = lowerSearch.length > 2
+        val filterSearch = lowerSearch.length >= minSearchLength
 
         val filtered = if (!filterCategories && !filterGenres && !filterSearch) {
             mediaList
@@ -51,8 +55,15 @@ data class SearchState(
                         ?.any { it.trim().lowercase() in selectedGenreNames } == true
                     if (!hasMatchingGenre) return@filter false
                 }
-                if (filterSearch && !media.find(lowerSearch)) {
-                    return@filter false
+                if (filterSearch) {
+                    val matches = if (lowerSearch.length <= 2) {
+                        media.name.contains(lowerSearch, ignoreCase = true) ||
+                            (media.nameEN?.contains(lowerSearch, ignoreCase = true) == true) ||
+                            (media.nameJP?.contains(lowerSearch, ignoreCase = true) == true)
+                    } else {
+                        media.find(lowerSearch)
+                    }
+                    if (!matches) return@filter false
                 }
                 true
             }

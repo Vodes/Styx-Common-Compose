@@ -36,9 +36,9 @@ fun TrackingConnectionIndicator(
                 Icon(Icons.Default.Link, "$siteName user: $username", tint = MaterialTheme.colorScheme.primary)
         },
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
             labelColor = MaterialTheme.colorScheme.onSurface,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
             disabledLabelColor = MaterialTheme.colorScheme.onSurface,
             selectedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(16.dp),
             selectedLabelColor = MaterialTheme.colorScheme.onSurface,

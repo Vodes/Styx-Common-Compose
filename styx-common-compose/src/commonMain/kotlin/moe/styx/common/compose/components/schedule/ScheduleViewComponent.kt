@@ -27,12 +27,33 @@ import moe.styx.common.data.ScheduleWeekday
 import moe.styx.common.extension.capitalize
 import moe.styx.common.extension.padString
 
-private data class ScheduleDisplayItem(
+data class ScheduleDisplayItem(
     val schedule: MediaSchedule,
     val media: Media,
     val image: Image?,
     val formattedTime: String
 )
+
+fun moe.styx.common.compose.viewmodels.MainDataViewModelStorage.groupedSchedule(): List<Pair<ScheduleWeekday, List<ScheduleDisplayItem>>> {
+    val byDayOfWeek = HashMap<io.islandtime.DayOfWeek, MutableList<ScheduleDisplayItem>>()
+    for (schedule in scheduleList) {
+        val media = mediaById[schedule.mediaID.lowercase()] ?: continue
+        val target = schedule.getTargetTime()
+        val formattedTime = "${target.hour.padString(2)}:${target.minute.padString(2)}"
+        val image = media.thumbID?.let { imageById[it.lowercase()] }
+        byDayOfWeek.getOrPut(target.dayOfWeek) { mutableListOf() }
+            .add(ScheduleDisplayItem(schedule, media, image, formattedTime))
+    }
+    return ScheduleWeekday.entries.mapNotNull { day ->
+        val itemsForDay = byDayOfWeek[day.dayOfWeek()]
+        if (itemsForDay.isNullOrEmpty()) {
+            null
+        } else {
+            itemsForDay.sortWith(compareBy({ it.schedule.hour }, { it.schedule.minute }, { it.media.name }))
+            day to itemsForDay.toList()
+        }
+    }
+}
 
 @Composable
 fun ScheduleViewComponent(
@@ -47,26 +68,7 @@ fun ScheduleViewComponent(
     val storage by sm.storageFlow.collectAsState()
 
     val mapped = remember(storage.scheduleList, storage.mediaList, storage.imageList) {
-        val mediaById = storage.mediaById
-        val imageById = storage.imageById
-        val byDayOfWeek = HashMap<io.islandtime.DayOfWeek, MutableList<ScheduleDisplayItem>>()
-        for (schedule in storage.scheduleList) {
-            val media = mediaById[schedule.mediaID.lowercase()] ?: continue
-            val target = schedule.getTargetTime()
-            val formattedTime = "${target.hour.padString(2)}:${target.minute.padString(2)}"
-            val image = media.thumbID?.let { imageById[it.lowercase()] }
-            byDayOfWeek.getOrPut(target.dayOfWeek) { mutableListOf() }
-                .add(ScheduleDisplayItem(schedule, media, image, formattedTime))
-        }
-        ScheduleWeekday.entries.mapNotNull { day ->
-            val itemsForDay = byDayOfWeek[day.dayOfWeek()]
-            if (itemsForDay.isNullOrEmpty()) {
-                null
-            } else {
-                itemsForDay.sortWith(compareBy({ it.schedule.hour }, { it.schedule.minute }, { it.media.name }))
-                day to itemsForDay.toList()
-            }
-        }
+        storage.groupedSchedule()
     }
 
     AnimatedVisibility(mapped.isNotEmpty()) {

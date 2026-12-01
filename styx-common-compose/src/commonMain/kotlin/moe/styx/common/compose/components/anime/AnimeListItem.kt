@@ -1,6 +1,7 @@
 package moe.styx.common.compose.components.anime
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -22,9 +23,13 @@ import moe.styx.common.data.Media
 fun AnimeListItem(media: Media, image: Image?, targetEpisodeNum: Int = 0, modifier: Modifier = Modifier.padding(5.dp, 2.dp), onClick: () -> Unit) {
     val isTv = LocalIsTv.current
     val painter = image?.getPainter()
-    ElevatedCard(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        onClick = onClick
+        onClick = onClick,
+        shape = CardDefaults.elevatedShape,
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
     ) {
         Row(Modifier.height(80.dp)) {
             ElevatedCard(

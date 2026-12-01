@@ -68,12 +68,7 @@ fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryL
         val hasActivity = userList.any { it.mediaActivity != null }
         val entryById = if (hasActivity) entryList.associateBy { it.GUID.lowercase() } else emptyMap()
         val mediaById = if (hasActivity) mediaList.associateBy { it.GUID.lowercase() } else emptyMap()
-        userList.map { user ->
-            val activity = user.mediaActivity
-            val entry = activity?.mediaEntry?.lowercase()?.let(entryById::get)
-            val parentMedia = entry?.mediaID?.lowercase()?.let(mediaById::get)
-            Triple(user, entry, parentMedia)
-        }
+        userList.resolveWithMaps(entryById, mediaById)
     }
     resolvedUsers.forEachIndexed { index, (user, entry, parentMedia) ->
         if (index != 0)
@@ -152,7 +147,26 @@ private val TvGenIcon: ImageVector by lazy {
     }.build()
 }
 
-internal fun deviceTypeIcon(deviceType: String?): ImageVector = when (deviceType?.uppercase()) {
+data class ResolvedActiveUser(
+    val activeUser: ActiveUser,
+    val entry: MediaEntry?,
+    val media: Media?
+)
+
+private fun List<ActiveUser>.resolveWithMaps(
+    entryById: Map<String, MediaEntry>,
+    mediaById: Map<String, Media>
+): List<ResolvedActiveUser> = map { user ->
+    val entry = user.mediaActivity?.mediaEntry?.lowercase()?.let(entryById::get)
+    val parentMedia = entry?.mediaID?.lowercase()?.let(mediaById::get)
+    ResolvedActiveUser(user, entry, parentMedia)
+}
+
+fun List<ActiveUser>.resolveWith(storage: moe.styx.common.compose.viewmodels.MainDataViewModelStorage): List<ResolvedActiveUser> {
+    return resolveWithMaps(storage.entryById, storage.mediaById)
+}
+
+fun deviceTypeIcon(deviceType: String?): ImageVector = when (deviceType?.uppercase()) {
     "PC" -> Icons.Outlined.DesktopWindows
     "LAPTOP" -> Icons.Outlined.LaptopChromebook
     "PHONE" -> Icons.Outlined.PhoneAndroid

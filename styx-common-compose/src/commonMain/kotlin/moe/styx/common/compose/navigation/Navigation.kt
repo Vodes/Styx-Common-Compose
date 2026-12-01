@@ -52,12 +52,14 @@ fun CurrentScreen(
     navigator: Navigator,
     defaultOnScreenAppearTransition: ScreenTransition? = null,
     defaultOnScreenDisappearTransition: ScreenTransition? = null,
+    enableBackHandler: Boolean = true,
     content: @Composable AnimatedVisibilityScope.(Screen) -> Unit = { it.Content() }
 ) {
     VortexCurrentScreen(
         navigator = navigator,
         defaultOnScreenAppearTransition = defaultOnScreenAppearTransition,
         defaultOnScreenDisappearTransition = defaultOnScreenDisappearTransition,
+        enableBackHandler = enableBackHandler,
         content = content
     )
 }

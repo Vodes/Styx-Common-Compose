@@ -20,9 +20,8 @@ fun TextWithCheckBox(title: String, value: Boolean, modifier: Modifier = Modifie
         onActivate = { onUpdate(!value) },
         modifier = modifier,
         enabled = enabled,
-        tvFocusedElevation = 3.dp,
-        tvUnfocusedElevation = 1.dp,
-        nonTvElevation = 3.dp
+        nonTvElevation = 6.dp,
+        nonTvShadowElevation = 2.dp
     ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 8.dp),

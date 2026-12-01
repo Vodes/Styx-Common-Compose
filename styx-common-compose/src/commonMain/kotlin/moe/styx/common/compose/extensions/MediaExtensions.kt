@@ -32,6 +32,37 @@ fun Media.localizedSynopsis(preferGerman: Boolean): String? {
     return raw?.takeIf { it.isNotBlank() }?.removeSomeHTMLTags()
 }
 
+fun Media.secondaryTitle(): String? {
+    return listOfNotNull(nameJP, nameEN)
+        .firstOrNull { it.isNotBlank() && !it.equals(name, ignoreCase = true) }
+}
+
+fun Media.genreList(limit: Int = Int.MAX_VALUE): List<String> {
+    return genres?.splitToSequence(",")
+        ?.map(String::trim)
+        ?.filter(String::isNotEmpty)
+        ?.take(limit)
+        ?.toList()
+        .orEmpty()
+}
+
+fun MediaEntry.localizedName(preferGerman: Boolean): String? {
+    val raw = if (preferGerman && !nameDE.isNullOrBlank()) nameDE else nameEN
+    return raw?.takeIf { it.isNotBlank() }
+}
+
+fun MediaEntry.localizedSynopsis(preferGerman: Boolean): String? {
+    val raw = if (preferGerman && !synopsisDE.isNullOrBlank()) synopsisDE else synopsisEN
+    return raw?.takeIf { it.isNotBlank() }?.removeSomeHTMLTags()
+}
+
+fun MediaWatched.extrapolatedDurationSeconds(): Long? {
+    if (progress < 30L || progressPercent < 1f || progressPercent > 100f) {
+        return null
+    }
+    return (progress / (progressPercent / 100f)).toLong().takeIf { it >= progress }
+}
+
 fun List<MediaEntry>.findNext(currentEntry: MediaEntry, parentMedia: Media): MediaEntry? {
     val currentNum = currentEntry.entryNumber.toDoubleOrNull() ?: 0.0
     return asSequence()

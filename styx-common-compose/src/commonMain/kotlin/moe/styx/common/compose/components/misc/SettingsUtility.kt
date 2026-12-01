@@ -1,21 +1,42 @@
 package moe.styx.common.compose.components.misc
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import moe.styx.common.compose.components.AppShapes
 import moe.styx.common.compose.components.buttons.ExpandIconButton
-import moe.styx.common.compose.components.misc.Toggles.settingsContainer
+import moe.styx.common.compose.extensions.requestFocusSafely
 import moe.styx.common.compose.utils.LocalIsTv
 import moe.styx.common.extension.eqI
 
@@ -26,7 +47,11 @@ object Toggles {
 
     @Composable
     fun Modifier.settingsContainer() =
-        this.padding(5.dp).clip(AppShapes.large).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
+        this.padding(5.dp)
+            .clip(AppShapes.large)
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), AppShapes.large)
 
     @Composable
     fun ContainerSwitch(
@@ -43,19 +68,42 @@ object Toggles {
         val isTv = LocalIsTv.current
         var switchValue by remember(value) { mutableStateOf(value) }
 
+        if (isTv) {
+            TvSettingRow(
+                title = title,
+                description = description,
+                modifier = modifier,
+                shape = clipShape,
+                enabled = enabled,
+                onActivate = {
+                    switchValue = !switchValue
+                    onValueChange(switchValue)
+                }
+            ) { isFocused ->
+                Text(
+                    text = if (switchValue) "On" else "Off",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        isFocused -> MaterialTheme.colorScheme.onPrimaryContainer
+                        switchValue -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+            return
+        }
+
         TvSelectableSurface(
             onActivate = {
                 switchValue = !switchValue
                 onValueChange(switchValue)
             },
-            modifier = modifier.padding(paddingValues).clip(clipShape),
+            modifier = modifier.padding(paddingValues),
             shape = clipShape,
             enabled = enabled,
-            tvFocusedElevation = 4.dp,
-            tvUnfocusedElevation = 3.dp,
-            nonTvElevation = 3.dp,
-            tvFocusedTonalElevation = 2.dp,
-            tvUnfocusedTonalElevation = 1.dp
+            nonTvElevation = 6.dp,
+            nonTvShadowElevation = 2.dp
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.padding(10.dp).weight(1f), horizontalAlignment = Alignment.Start) {
@@ -67,7 +115,7 @@ object Toggles {
                 Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.End) {
                     Switch(
                         switchValue,
-                        if (isTv) null else { updated ->
+                        { updated ->
                             switchValue = updated
                             onValueChange(switchValue)
                         },
@@ -96,55 +144,276 @@ object Toggles {
     ) {
         val isTv = LocalIsTv.current
         var currentValue by remember(value, choices) { mutableStateOf(value ?: choices.first()) }
-        Column(modifier.padding(paddingValues).clip(clipShape).background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))) {
+        if (isTv && choices.isNotEmpty()) {
+            var showPicker by remember { mutableStateOf(false) }
+            val rowRequester = remember { FocusRequester() }
+            val scope = rememberCoroutineScope()
+
+            TvSettingRow(
+                title = title,
+                description = description,
+                modifier = modifier,
+                shape = clipShape,
+                focusRequester = rowRequester,
+                onActivate = { showPicker = true }
+            ) { isFocused ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = currentValue,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isFocused) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (isFocused) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (showPicker) {
+                TvChoicePickerDialog(
+                    title = title,
+                    description = description,
+                    choices = choices,
+                    currentValue = currentValue,
+                    onSelect = { chosen ->
+                        currentValue = chosen
+                        onValueChange(chosen)
+                        showPicker = false
+                        scope.launch {
+                            delay(32)
+                            rowRequester.requestFocusSafely()
+                        }
+                    },
+                    onDismiss = {
+                        showPicker = false
+                        scope.launch {
+                            delay(32)
+                            rowRequester.requestFocusSafely()
+                        }
+                    }
+                )
+            }
+            return
+        }
+        Surface(
+            modifier = modifier.padding(paddingValues),
+            shape = clipShape,
+            color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+            shadowElevation = 2.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
+        ) {
             Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.Start) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 if (!description.isNullOrBlank()) {
                     Text(description, Modifier.padding(4.dp), style = MaterialTheme.typography.bodySmall)
                 }
-                if (isTv) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        choices.forEach { choice ->
-                            TvSelectableSurface(
-                                onActivate = {
-                                    currentValue = choice
-                                    onValueChange(currentValue)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(choice, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    RadioButton(
-                                        selected = currentValue eqI choice,
-                                        onClick = null,
-                                        modifier = Modifier.focusProperties { canFocus = false }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    FlowRow(Modifier.padding(4.dp), verticalArrangement = Arrangement.Top) {
-                        for (choice in choices) {
-                            val interactionSource = remember { MutableInteractionSource() }
-                            Row(Modifier.padding(8.dp, 4.dp).clickable(interactionSource, null) {
+                FlowRow(Modifier.padding(4.dp), verticalArrangement = Arrangement.Top) {
+                    for (choice in choices) {
+                        val interactionSource = remember { MutableInteractionSource() }
+                        Row(Modifier.padding(8.dp, 4.dp).clickable(interactionSource, null) {
+                            currentValue = choice
+                            onValueChange(currentValue)
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = currentValue eqI choice, onClick = {
                                 currentValue = choice
                                 onValueChange(currentValue)
-                            }, verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = currentValue eqI choice, onClick = {
-                                    currentValue = choice
-                                    onValueChange(currentValue)
-                                })
-                                Text(choice, style = MaterialTheme.typography.bodyMedium)
-                            }
+                            })
+                            Text(choice, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvSettingRow(
+    title: String,
+    description: String?,
+    modifier: Modifier = Modifier,
+    shape: Shape = AppShapes.large,
+    enabled: Boolean = true,
+    focusRequester: FocusRequester? = null,
+    onActivate: () -> Unit,
+    trailing: @Composable (Boolean) -> Unit
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    TvSelectableSurface(
+        onActivate = onActivate,
+        modifier = modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+        shape = shape,
+        enabled = enabled,
+        focusRequester = focusRequester,
+        onFocusedChanged = { isFocused = it }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (!description.isNullOrBlank()) {
+                    Text(
+                        description,
+                        Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isFocused) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+            trailing(isFocused)
+        }
+    }
+}
+
+@Composable
+private fun TvChoicePickerDialog(
+    title: String,
+    description: String?,
+    choices: List<String>,
+    currentValue: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val selectedIdx = remember(currentValue, choices) {
+        choices.indexOfFirst { it eqI currentValue }.coerceAtLeast(0)
+    }
+    val initialRequester = remember { FocusRequester() }
+
+    LaunchedEffect(selectedIdx) {
+        delay(48)
+        initialRequester.requestFocusSafely()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.62f))
+                .onPreviewKeyEvent {
+                    if (it.type == KeyEventType.KeyUp && (it.key == Key.Back || it.key == Key.Escape)) {
+                        onDismiss()
+                        true
+                    } else {
+                        false
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.42f)
+                    .heightIn(max = 440.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 6.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!description.isNullOrBlank()) {
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        itemsIndexed(choices, key = { _, c -> c }, contentType = { _, _ -> "choice" }) { idx, choice ->
+                            TvChoicePickerOptionRow(
+                                choice = choice,
+                                isSelected = currentValue eqI choice,
+                                focusRequester = if (idx == selectedIdx) initialRequester else null,
+                                onSelect = { onSelect(choice) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvChoicePickerOptionRow(
+    choice: String,
+    isSelected: Boolean,
+    focusRequester: FocusRequester?,
+    onSelect: () -> Unit
+) {
+    var optionFocused by remember { mutableStateOf(false) }
+    TvSelectableSurface(
+        onActivate = onSelect,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        focusRequester = focusRequester,
+        onFocusedChanged = { optionFocused = it }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = choice,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isSelected || optionFocused) FontWeight.SemiBold else FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            if (isSelected) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (optionFocused) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = "Selected",
+                        modifier = Modifier.padding(4.dp).size(14.dp),
+                        tint = if (optionFocused) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        }
+                    )
                 }
             }
         }
@@ -165,8 +434,9 @@ fun ExpandableSettings(
             onExpandClick()
         },
         shape = AppShapes.medium,
-        color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-        shadowElevation = 1.dp
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp),
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
         Column {
             Row(Modifier.fillMaxWidth().padding(3.dp)) {
@@ -175,7 +445,7 @@ fun ExpandableSettings(
             }
             AnimatedVisibility(isExpanded) {
                 if (withContainer) {
-                    Column(Modifier.settingsContainer()) {
+                    Column(Modifier.padding(5.dp).fillMaxWidth()) {
                         content()
                     }
                 } else {

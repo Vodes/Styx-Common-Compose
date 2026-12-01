@@ -4,11 +4,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -43,23 +40,13 @@ actual fun StyxCurrentScreenPredictiveBack(
             content = { content(it) }
         )
     } else {
-        Box(
-            modifier = Modifier.onKeyEvent { event ->
-                if (event.key == Key.Back && event.type == KeyEventType.KeyUp && navigator.canPop && navigator.current.canPop) {
-                    navigator.pop()
-                    true
-                } else {
-                    false
-                }
-            }
-        ) {
-            CurrentScreen(
-                navigator = navigator,
-                defaultOnScreenAppearTransition = slideTransitions.appear,
-                defaultOnScreenDisappearTransition = slideTransitions.disappear,
-                content = { content(it) }
-            )
-        }
+        CurrentScreen(
+            navigator = navigator,
+            defaultOnScreenAppearTransition = slideTransitions.appear,
+            defaultOnScreenDisappearTransition = slideTransitions.disappear,
+            enableBackHandler = navigator.current.canPop,
+            content = { content(it) }
+        )
     }
 }
 

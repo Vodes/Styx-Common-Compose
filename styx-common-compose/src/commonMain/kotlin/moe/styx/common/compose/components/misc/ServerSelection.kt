@@ -45,9 +45,8 @@ fun ServerItem(name: String, country: String, isSelected: Boolean, onSelect: () 
     TvSelectableSurface(
         onActivate = onSelect,
         modifier = Modifier.fillMaxWidth().padding(6.dp, 4.dp),
-        nonTvElevation = 1.dp,
-        nonTvTonalElevation = 1.dp,
-        nonTvShadowElevation = 1.dp
+        nonTvElevation = 6.dp,
+        nonTvShadowElevation = 2.dp
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
