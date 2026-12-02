@@ -12,5 +12,4 @@ class MalApiClient(malData: MyAnimeListData) : AbstractMALApiClient(malData) {
         }
         return RefreshResult(200, data)
     }
-
 }

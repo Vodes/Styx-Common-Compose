@@ -14,32 +14,28 @@ private val defaultTypo = Typography()
 object AppFont {
 
     @Composable
-    fun OpenSans(): FontFamily {
-        return FontFamily(
-            Font(Res.font.OpenSans_Variable, FontWeight.Light, FontStyle.Normal),
-            Font(Res.font.OpenSans_Italic_Variable, FontWeight.Light, FontStyle.Italic),
-            Font(Res.font.OpenSans_Variable, FontWeight.Normal, FontStyle.Normal),
-            Font(Res.font.OpenSans_Italic_Variable, FontWeight.Normal, FontStyle.Italic),
-            Font(Res.font.OpenSans_Variable, FontWeight.Medium, FontStyle.Normal),
-            Font(Res.font.OpenSans_Italic_Variable, FontWeight.Medium, FontStyle.Italic),
-            Font(Res.font.OpenSans_Variable, FontWeight.Bold, FontStyle.Normal),
-            Font(Res.font.OpenSans_Italic_Variable, FontWeight.Bold, FontStyle.Italic),
-        )
-    }
+    fun OpenSans(): FontFamily = FontFamily(
+        Font(Res.font.OpenSans_Variable, FontWeight.Light, FontStyle.Normal),
+        Font(Res.font.OpenSans_Italic_Variable, FontWeight.Light, FontStyle.Italic),
+        Font(Res.font.OpenSans_Variable, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.OpenSans_Italic_Variable, FontWeight.Normal, FontStyle.Italic),
+        Font(Res.font.OpenSans_Variable, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.OpenSans_Italic_Variable, FontWeight.Medium, FontStyle.Italic),
+        Font(Res.font.OpenSans_Variable, FontWeight.Bold, FontStyle.Normal),
+        Font(Res.font.OpenSans_Italic_Variable, FontWeight.Bold, FontStyle.Italic),
+    )
 
     @Composable
-    fun JetbrainsMono(): FontFamily {
-        return FontFamily(
-            Font(Res.font.JetBrainsMono_Variable, FontWeight.Light, FontStyle.Normal),
-            Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Light, FontStyle.Italic),
-            Font(Res.font.JetBrainsMono_Variable, FontWeight.Normal, FontStyle.Normal),
-            Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Normal, FontStyle.Italic),
-            Font(Res.font.JetBrainsMono_Variable, FontWeight.Medium, FontStyle.Normal),
-            Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Medium, FontStyle.Italic),
-            Font(Res.font.JetBrainsMono_Variable, FontWeight.Bold, FontStyle.Normal),
-            Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Bold, FontStyle.Italic),
-        )
-    }
+    fun JetbrainsMono(): FontFamily = FontFamily(
+        Font(Res.font.JetBrainsMono_Variable, FontWeight.Light, FontStyle.Normal),
+        Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Light, FontStyle.Italic),
+        Font(Res.font.JetBrainsMono_Variable, FontWeight.Normal, FontStyle.Normal),
+        Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Normal, FontStyle.Italic),
+        Font(Res.font.JetBrainsMono_Variable, FontWeight.Medium, FontStyle.Normal),
+        Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Medium, FontStyle.Italic),
+        Font(Res.font.JetBrainsMono_Variable, FontWeight.Bold, FontStyle.Normal),
+        Font(Res.font.JetBrainsMono_Italic_Variable, FontWeight.Bold, FontStyle.Italic),
+    )
 }
 
 val FontFamily.Typography: androidx.compose.material3.Typography

@@ -23,9 +23,7 @@ object ImageCache {
     private val imageLoaderDispatcher = Dispatchers.IO.limitedParallelism(8, "Image Downloader")
     private val cachedFileNames = MutableStateFlow<Set<String>?>(null)
 
-    internal fun isFileNameCached(fileName: String): Boolean? {
-        return cachedFileNames.value?.contains(fileName.lowercase())
-    }
+    internal fun isFileNameCached(fileName: String): Boolean? = cachedFileNames.value?.contains(fileName.lowercase())
 
     internal fun markCached(fileName: String) {
         val normalized = fileName.lowercase()

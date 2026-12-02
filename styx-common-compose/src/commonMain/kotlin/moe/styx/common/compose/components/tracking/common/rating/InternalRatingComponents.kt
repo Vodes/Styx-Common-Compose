@@ -69,7 +69,9 @@ fun InlineScoreOptions(score: Float, scoreFormat: ScoreFormat, isEnabled: Boolea
                             return@clickable
                         onChanged(it.toFloat())
                     },
-                    color = if (score.toInt() == it) MaterialTheme.colorScheme.surfaceColorAtElevation(24.dp) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = if (score.toInt() ==
+                        it
+                    ) MaterialTheme.colorScheme.surfaceColorAtElevation(24.dp) else MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 1.dp,
                     shadowElevation = 1.dp
                 ) {
@@ -84,7 +86,9 @@ fun InlineScoreOptions(score: Float, scoreFormat: ScoreFormat, isEnabled: Boolea
                             return@clickable
                         onChanged(it.toFloat())
                     },
-                    color = if (score.toInt() == it) MaterialTheme.colorScheme.surfaceColorAtElevation(24.dp) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = if (score.toInt() ==
+                        it
+                    ) MaterialTheme.colorScheme.surfaceColorAtElevation(24.dp) else MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 1.dp,
                     shadowElevation = 1.dp
                 ) {
@@ -105,7 +109,8 @@ fun InlineScoreOptions(score: Float, scoreFormat: ScoreFormat, isEnabled: Boolea
                 shadowElevation = 1.dp
             ) {
                 Icon(
-                    Icons.Default.Delete, "Delete Rating",
+                    Icons.Default.Delete,
+                    "Delete Rating",
                     modifier = Modifier.padding(4.dp, 1.dp, 2.dp, 0.dp).size(30.dp),
                     tint = MaterialTheme.colorScheme.error
                 )

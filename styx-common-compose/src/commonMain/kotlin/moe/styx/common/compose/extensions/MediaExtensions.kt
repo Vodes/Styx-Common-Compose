@@ -6,16 +6,14 @@ import moe.styx.common.data.*
 import moe.styx.common.extension.toBoolean
 import moe.styx.common.util.isClose
 
-fun ScheduleWeekday.dayOfWeek(): DayOfWeek {
-    return when (this) {
-        ScheduleWeekday.MONDAY -> DayOfWeek.MONDAY
-        ScheduleWeekday.TUESDAY -> DayOfWeek.TUESDAY
-        ScheduleWeekday.WEDNESDAY -> DayOfWeek.WEDNESDAY
-        ScheduleWeekday.THURSDAY -> DayOfWeek.THURSDAY
-        ScheduleWeekday.FRIDAY -> DayOfWeek.FRIDAY
-        ScheduleWeekday.SATURDAY -> DayOfWeek.SATURDAY
-        else -> DayOfWeek.SUNDAY
-    }
+fun ScheduleWeekday.dayOfWeek(): DayOfWeek = when (this) {
+    ScheduleWeekday.MONDAY -> DayOfWeek.MONDAY
+    ScheduleWeekday.TUESDAY -> DayOfWeek.TUESDAY
+    ScheduleWeekday.WEDNESDAY -> DayOfWeek.WEDNESDAY
+    ScheduleWeekday.THURSDAY -> DayOfWeek.THURSDAY
+    ScheduleWeekday.FRIDAY -> DayOfWeek.FRIDAY
+    ScheduleWeekday.SATURDAY -> DayOfWeek.SATURDAY
+    else -> DayOfWeek.SUNDAY
 }
 
 fun Media.minimalSearchString(): String {
@@ -32,19 +30,15 @@ fun Media.localizedSynopsis(preferGerman: Boolean): String? {
     return raw?.takeIf { it.isNotBlank() }?.removeSomeHTMLTags()
 }
 
-fun Media.secondaryTitle(): String? {
-    return listOfNotNull(nameJP, nameEN)
-        .firstOrNull { it.isNotBlank() && !it.equals(name, ignoreCase = true) }
-}
+fun Media.secondaryTitle(): String? = listOfNotNull(nameJP, nameEN)
+    .firstOrNull { it.isNotBlank() && !it.equals(name, ignoreCase = true) }
 
-fun Media.genreList(limit: Int = Int.MAX_VALUE): List<String> {
-    return genres?.splitToSequence(",")
-        ?.map(String::trim)
-        ?.filter(String::isNotEmpty)
-        ?.take(limit)
-        ?.toList()
-        .orEmpty()
-}
+fun Media.genreList(limit: Int = Int.MAX_VALUE): List<String> = genres?.splitToSequence(",")
+    ?.map(String::trim)
+    ?.filter(String::isNotEmpty)
+    ?.take(limit)
+    ?.toList()
+    .orEmpty()
 
 fun MediaEntry.localizedName(preferGerman: Boolean): String? {
     val raw = if (preferGerman && !nameDE.isNullOrBlank()) nameDE else nameEN

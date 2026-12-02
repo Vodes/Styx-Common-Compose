@@ -53,7 +53,7 @@ actual fun addToSystemDownloaderQueue(entries: List<MediaEntry>) {
 actual fun getDownloadPaths(): Pair<Path, Path> {
     val externalFiles = AppContextImpl.get().getExternalFilesDir(null)!!
     return File(externalFiles, "temp").toOkioPath().also { SYSTEMFILES.createDirectories(it) } to
-            File(externalFiles, "downloaded").toOkioPath().also { SYSTEMFILES.createDirectories(it) }
+        File(externalFiles, "downloaded").toOkioPath().also { SYSTEMFILES.createDirectories(it) }
 }
 
 private fun reset() {

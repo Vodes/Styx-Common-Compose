@@ -17,6 +17,8 @@ islandtime = "0.7.0"
 semver = "3.1.0"
 sonner = "0.4.1"
 compose-dialogs = "4.0.0"
+ktlintPlugin = "14.2.0"
+ktlint = "1.8.0"
 
 
 [libraries]
@@ -43,3 +45,4 @@ kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref =
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }

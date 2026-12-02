@@ -22,9 +22,10 @@ import moe.styx.libs.mal.types.MALUser
 import kotlin.math.roundToInt
 
 object MALTracking {
-    private fun handleClientUser(client: MalApiClient? = null, user: MALUser? = null): Pair<MalApiClient?, MALUser?> {
-        return (client ?: MainDataViewModel.publicMalApiClient) to (user ?: MainDataViewModel.publicMalUser)
-    }
+    private fun handleClientUser(
+        client: MalApiClient? = null,
+        user: MALUser? = null
+    ): Pair<MalApiClient?, MALUser?> = (client ?: MainDataViewModel.publicMalApiClient) to (user ?: MainDataViewModel.publicMalUser)
 
     suspend fun updateRemoteStatus(status: CommonMediaStatus, client: MalApiClient? = null, user: MALUser? = null): CommonTrackingResult {
         val (malClient, malUser) = handleClientUser(client, user)

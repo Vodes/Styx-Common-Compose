@@ -31,12 +31,10 @@ data class StyxScreenTransitions(
 object StyxSlideTransition {
     fun horizontal(
         animationSpec: FiniteAnimationSpec<IntOffset> = DefaultStyxSlideAnimationSpec
-    ): StyxScreenTransitions {
-        return StyxScreenTransitions(
-            appear = HorizontalAppear(animationSpec),
-            disappear = HorizontalDisappear(animationSpec)
-        )
-    }
+    ): StyxScreenTransitions = StyxScreenTransitions(
+        appear = HorizontalAppear(animationSpec),
+        disappear = HorizontalDisappear(animationSpec)
+    )
 
     private class HorizontalAppear(
         private val animationSpec: FiniteAnimationSpec<IntOffset>

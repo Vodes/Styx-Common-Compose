@@ -19,11 +19,9 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-fun FocusRequester.requestFocusSafely(direction: FocusDirection = FocusDirection.Enter): Boolean {
-    return runCatching {
-        requestFocus(direction)
-    }.getOrDefault(false)
-}
+fun FocusRequester.requestFocusSafely(direction: FocusDirection = FocusDirection.Enter): Boolean = runCatching {
+    requestFocus(direction)
+}.getOrDefault(false)
 
 /**
  * Single-[FocusTargetNode] clickable modifier tailored for Android TV remotes and touch:

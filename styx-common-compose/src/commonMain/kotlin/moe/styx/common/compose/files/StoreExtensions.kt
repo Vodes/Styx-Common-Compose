@@ -59,9 +59,7 @@ suspend inline fun <reified T : @Serializable Any> KStore<List<T>>.updateFromEnd
 }
 
 @Composable
-inline fun <T : @Serializable Any> KStore<List<T>>.collectWithEmptyInitial(): State<List<T>> {
-    return this.updatesOrEmpty.collectAsState(emptyList())
-}
+inline fun <T : @Serializable Any> KStore<List<T>>.collectWithEmptyInitial(): State<List<T>> = this.updatesOrEmpty.collectAsState(emptyList())
 
 suspend inline fun <reified T> KStore<List<T>>.updateList(crossinline block: (MutableList<T>) -> Unit) {
     this.update {

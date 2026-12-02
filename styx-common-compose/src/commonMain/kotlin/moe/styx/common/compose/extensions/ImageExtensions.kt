@@ -49,21 +49,17 @@ fun Image.getURL(): String {
     }
 }
 
-internal fun Image.getFileName(): String {
-    return if (hasWEBP?.toBoolean() == true)
-        "$GUID.webp"
-    else if (hasJPG?.toBoolean() == true)
-        "$GUID.jpg"
-    else
-        "$GUID.png"
-}
+internal fun Image.getFileName(): String = if (hasWEBP?.toBoolean() == true)
+    "$GUID.webp"
+else if (hasJPG?.toBoolean() == true)
+    "$GUID.jpg"
+else
+    "$GUID.png"
 
 /**
  * Extension to get the okio path for the image in the cacheDir.
  */
-fun Image.getPath(): Path {
-    return ImageCache.cacheDir / getFileName()
-}
+fun Image.getPath(): Path = ImageCache.cacheDir / getFileName()
 
 internal expect fun Path.toKamelResourceData(): Any
 
@@ -74,7 +70,6 @@ fun Image.getPainter(): Resource<Painter> {
     }
     return asyncPainterResource(resourceData, key = GUID, filterQuality = FilterQuality.Low)
 }
-
 
 /**
  * Extension to check if the file exists locally and isn't empty.

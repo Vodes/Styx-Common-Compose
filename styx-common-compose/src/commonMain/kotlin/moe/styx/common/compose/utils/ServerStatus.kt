@@ -3,10 +3,16 @@ package moe.styx.common.compose.utils
 import io.ktor.http.*
 
 enum class ServerStatus {
-    ONLINE, OFFLINE, ERROR, TIMEOUT, UNAUTHORIZED, BANNED, UNKNOWN;
+    ONLINE,
+    OFFLINE,
+    ERROR,
+    TIMEOUT,
+    UNAUTHORIZED,
+    BANNED,
+    UNKNOWN;
 
     companion object {
-        var lastKnown = UNKNOWN;
+        var lastKnown = UNKNOWN
 
         fun setLastKnown(status: HttpStatusCode) {
             lastKnown = when (status.value) {
@@ -19,18 +25,20 @@ enum class ServerStatus {
             }
         }
 
-        fun getLastKnownText(): String {
-            return when (lastKnown) {
-                OFFLINE -> "The server or API seems to be offline."
-                TIMEOUT -> "Connection to the server has timed out.\n" +
-                        "If you know for sure that the server is up, please check your connection."
+        fun getLastKnownText(): String = when (lastKnown) {
+            OFFLINE -> "The server or API seems to be offline."
 
-                UNAUTHORIZED -> "Your device is not authorized. Please login."
-                BANNED -> "You have been banned. Please contact the admin."
-                UNKNOWN -> "An unknown error occurred when connecting.\nIf you know for sure that the server is up, please check your connection."
+            TIMEOUT ->
+                "Connection to the server has timed out.\n" +
+                    "If you know for sure that the server is up, please check your connection."
 
-                else -> "An error has occurred on the server side.\nPlease contact the admin."
-            }
+            UNAUTHORIZED -> "Your device is not authorized. Please login."
+
+            BANNED -> "You have been banned. Please contact the admin."
+
+            UNKNOWN -> "An unknown error occurred when connecting.\nIf you know for sure that the server is up, please check your connection."
+
+            else -> "An error has occurred on the server side.\nPlease contact the admin."
         }
 
         val continueChecking: Boolean

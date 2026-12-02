@@ -72,7 +72,10 @@ private fun SelectableObject(
     val border = remember(selectedFillColor) { BorderStroke(2.dp, selectedFillColor) }
 
     Surface(
-        onClick = { isSelected.value = !isSelected.value; onSelection(isSelected.value) },
+        onClick = {
+            isSelected.value = !isSelected.value
+            onSelection(isSelected.value)
+        },
         modifier = Modifier.padding(2.dp, 2.dp).sizeIn(0.dp, 36.dp),
         shape = AppShapes.medium,
         border = border,

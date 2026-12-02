@@ -84,7 +84,7 @@ abstract class OverviewViewModel : ScreenModel {
                 if (versionCheckURL.isBlank())
                     return@versionCheck
                 var versions = fetchVersions(versionCheckURL)
-                var attempts = 0;
+                var attempts = 0
                 while (versions.isEmpty() && attempts < 3) {
                     delay(5000)
                     versions = fetchVersions(versionCheckURL)

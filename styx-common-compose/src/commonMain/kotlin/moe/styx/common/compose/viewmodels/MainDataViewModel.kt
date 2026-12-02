@@ -62,7 +62,7 @@ class MainDataViewModel : ScreenModel {
         emitCachedStorageSnapshot()
         while ((ServerStatus.continueChecking || login == null) && isActive) {
             delay(2000)
-            checkTimeout++;
+            checkTimeout++
             if (ServerStatus.lastKnown in arrayOf(ServerStatus.UNKNOWN, ServerStatus.ERROR) && checkTimeout >= 4) {
                 _isLoadingStateFlow.emit(false)
                 this.cancel()
@@ -292,22 +292,27 @@ data class MainDataViewModelStorage(
     }
 
     override fun hashCode() =
-        (updated + revision + mediaList.size + entryList.size + imageList.size + categoryList.size + favouritesList.size + watchedList.size + scheduleList.size + proxyServerList.size + userMediaPreferences.size).hashCode()
+        (
+            updated + revision + mediaList.size + entryList.size + imageList.size + categoryList.size + favouritesList.size + watchedList.size +
+                scheduleList.size +
+                proxyServerList.size +
+                userMediaPreferences.size
+            ).hashCode()
 
     override fun equals(other: Any?): Boolean {
         if (other !is MainDataViewModelStorage)
             return super.equals(other)
         return updated == other.updated &&
-                revision == other.revision &&
-                mediaList.size == other.mediaList.size &&
-                entryList.size == other.entryList.size &&
-                imageList.size == other.imageList.size &&
-                watchedList.size == other.watchedList.size &&
-                favouritesList.size == other.favouritesList.size &&
-                categoryList.size == other.categoryList.size &&
-                scheduleList.size == other.scheduleList.size &&
-                proxyServerList.size == other.proxyServerList.size &&
-                userMediaPreferences.size == other.userMediaPreferences.size
+            revision == other.revision &&
+            mediaList.size == other.mediaList.size &&
+            entryList.size == other.entryList.size &&
+            imageList.size == other.imageList.size &&
+            watchedList.size == other.watchedList.size &&
+            favouritesList.size == other.favouritesList.size &&
+            categoryList.size == other.categoryList.size &&
+            scheduleList.size == other.scheduleList.size &&
+            proxyServerList.size == other.proxyServerList.size &&
+            userMediaPreferences.size == other.userMediaPreferences.size
     }
 }
 

@@ -114,7 +114,8 @@ fun RemoteMediaComponent(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer
                     ) {
                         Text(
-                            (if (status.hasProgress) status.progress.toString() else "0") + " / " + (if (status.hasKnownMax) status.knownMax.toString() else "?"),
+                            (if (status.hasProgress) status.progress.toString() else "0") + " / " +
+                                (if (status.hasKnownMax) status.knownMax.toString() else "?"),
                             style = MaterialTheme.typography.labelLarge,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.defaultMinSize(100.dp).padding(5.dp)
@@ -157,7 +158,8 @@ fun RemoteMediaComponent(
         StatusDialog(
             status.status.name.capitalize(),
             CommonMediaListStatusNames,
-            { showStatusDialog = false }) {
+            { showStatusDialog = false }
+        ) {
             onStatusUpdate(status.copy(status = CommonMediaListStatus.entries.find { s -> s.name eqI it }!!))
         }
     }

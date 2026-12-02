@@ -56,7 +56,12 @@ class MediaSearch(
         var showFilters by remember { mutableStateOf(false) }
         val internalState by stateEmitter.collectAsState(initialState)
 
-        OutlinedTextField(modifier = modifier, singleLine = true, value = internalState.search, shape = AppShapes.medium, label = { Text("Search") },
+        OutlinedTextField(
+            modifier = modifier,
+            singleLine = true,
+            value = internalState.search,
+            shape = AppShapes.medium,
+            label = { Text("Search") },
             onValueChange = {
                 updateState { state -> state.copy(search = it) }
             },
@@ -76,7 +81,8 @@ class MediaSearch(
                 SortDropdown(showSort, internalState, onDismiss = { showSort = false }) {
                     updateState { state -> state.copy(sortType = it.first, sortDescending = it.second) }
                 }
-            })
+            }
+        )
 
         AnimatedVisibility(showFilters) {
             Surface(Modifier.fillMaxWidth().padding(7.dp)) {
@@ -116,7 +122,8 @@ fun SortDropdown(expanded: Boolean, initialState: SearchState, onDismiss: () -> 
                 enabled = initialType != type,
                 onClick = {
                     onChange(type to descending)
-                })
+                }
+            )
         }
     }
 }

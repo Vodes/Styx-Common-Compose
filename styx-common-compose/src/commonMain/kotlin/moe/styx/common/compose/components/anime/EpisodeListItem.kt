@@ -152,7 +152,9 @@ fun EpisodeListItemOverline(
             }
         } else if (isInQueue) {
             Icon(
-                Icons.Filled.Downloading, "Is in downloader queue", tint = MaterialTheme.colorScheme.onSurface,
+                Icons.Filled.Downloading,
+                "Is in downloader queue",
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(19.dp)
             )
         }

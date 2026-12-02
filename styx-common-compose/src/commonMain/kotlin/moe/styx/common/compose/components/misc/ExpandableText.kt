@@ -23,9 +23,12 @@ fun ExpandableText(
 ) {
     var lines by remember { mutableStateOf(maxLines) }
     if (useCard) {
-        ElevatedCard(Modifier.animateContentSize().padding(4.dp).clickable {
-            lines = if (lines != maxLines) maxLines else Int.MAX_VALUE
-        }, elevation = CardDefaults.elevatedCardElevation(2.dp)) {
+        ElevatedCard(
+            Modifier.animateContentSize().padding(4.dp).clickable {
+                lines = if (lines != maxLines) maxLines else Int.MAX_VALUE
+            },
+            elevation = CardDefaults.elevatedCardElevation(2.dp)
+        ) {
             Text(text, modifier.padding(5.dp), maxLines = lines, overflow = TextOverflow.Ellipsis, style = style)
         }
     } else {
@@ -37,5 +40,4 @@ fun ExpandableText(
             style = style
         )
     }
-
 }

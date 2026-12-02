@@ -18,9 +18,8 @@ import pw.vodes.anilistkmp.ext.searchMedia
 
 object AnilistTracking {
 
-    private fun handleClientUser(client: AnilistApiClient? = null, user: AlUser? = null): Pair<AnilistApiClient?, AlUser?> {
-        return (client ?: MainDataViewModel.publicAnilistApiClient) to (user ?: MainDataViewModel.publicAnilistUser)
-    }
+    private fun handleClientUser(client: AnilistApiClient? = null, user: AlUser? = null): Pair<AnilistApiClient?, AlUser?> =
+        (client ?: MainDataViewModel.publicAnilistApiClient) to (user ?: MainDataViewModel.publicAnilistUser)
 
     suspend fun updateRemoteStatus(status: CommonMediaStatus, client: AnilistApiClient? = null, user: AlUser? = null): CommonTrackingResult {
         val (anilistClient, alUser) = handleClientUser(client, user)
@@ -74,7 +73,8 @@ object AnilistTracking {
         val userAlMedia = alUser?.let { u ->
             anilistClient.fetchUserMediaList(
                 userID = u.id,
-                mediaIdIn = mappings.anilistMappings.map { it.remoteID })
+                mediaIdIn = mappings.anilistMappings.map { it.remoteID }
+            )
         }
 
         if (userAlMedia != null && (!userAlMedia.errors.isNullOrEmpty() || userAlMedia.exception != null)) {
@@ -118,7 +118,9 @@ object AnilistTracking {
             val status = CommonMediaStatus(
                 anilistDataEntry.value?.listEntry?.id ?: -1,
                 anilistDataEntry.key.id,
-                if (knownMax != null && knownMax > 0 && knownMax <= highestEntry.remoteNum) CommonMediaListStatus.COMPLETED else CommonMediaListStatus.WATCHING,
+                if (knownMax != null && knownMax > 0 &&
+                    knownMax <= highestEntry.remoteNum
+                ) CommonMediaListStatus.COMPLETED else CommonMediaListStatus.WATCHING,
                 highestEntry.remoteNum,
                 knownMax ?: Int.MAX_VALUE,
                 anilistDataEntry.value?.listEntry?.score?.toFloat()

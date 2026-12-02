@@ -24,7 +24,6 @@ val profileChoices =
 
 val debandIterationsChoices = if (Platform.current == Platform.JVM) listOf("4", "3", "2") else listOf("3", "2", "1")
 
-
 object MpvDesc {
     val profileDescription = """
         Sorted from best to worst (and slowest to fastest).
@@ -99,30 +98,25 @@ data class MpvPreferences(
     val preferEnDub: Boolean = false,
     val preferDeDub: Boolean = false,
 ) {
-    fun getSlangArg(mediaPreferences: MediaPreferences?): String {
-        return if (mediaPreferences?.preferGermanSub ?: preferGerman)
-            "de,ger,en,eng"
-        else
-            "en,eng,de,ger"
-    }
+    fun getSlangArg(mediaPreferences: MediaPreferences?): String = if (mediaPreferences?.preferGermanSub ?: preferGerman)
+        "de,ger,en,eng"
+    else
+        "en,eng,de,ger"
 
-    fun getAlangArg(mediaPreferences: MediaPreferences?): String {
-        return if (mediaPreferences?.preferEnglishDub ?: preferEnDub)
-            "en,eng,jp,jpn,de,ger"
-        else if (mediaPreferences?.preferGermanDub ?: preferDeDub)
-            "de,ger,jp,jpn,en,eng"
-        else
-            "jp,jpn,en,eng,de,ger"
-    }
+    fun getAlangArg(mediaPreferences: MediaPreferences?): String = if (mediaPreferences?.preferEnglishDub ?: preferEnDub)
+        "en,eng,jp,jpn,de,ger"
+    else if (mediaPreferences?.preferGermanDub ?: preferDeDub)
+        "de,ger,jp,jpn,en,eng"
+    else
+        "jp,jpn,en,eng,de,ger"
 
-    fun getPlatformProfile(): String {
-        return when (Platform.current) {
-            Platform.JVM -> "styx${profile.capitalize()}"
-            else -> when (profile) {
-                "high" -> "high-quality"
-                "normal" -> "default"
-                else -> "fast"
-            }
+    fun getPlatformProfile(): String = when (Platform.current) {
+        Platform.JVM -> "styx${profile.capitalize()}"
+
+        else -> when (profile) {
+            "high" -> "high-quality"
+            "normal" -> "default"
+            else -> "fast"
         }
     }
 
@@ -132,8 +126,8 @@ data class MpvPreferences(
     }
 
     companion object {
-        fun getOrDefault(): MpvPreferences {
-            return runCatching { json.decodeFromString<MpvPreferences>(settings["mpv-preferences", ""]) }.getOrNull() ?: MpvPreferences()
-        }
+        fun getOrDefault(): MpvPreferences = runCatching {
+            json.decodeFromString<MpvPreferences>(settings["mpv-preferences", ""])
+        }.getOrNull() ?: MpvPreferences()
     }
 }

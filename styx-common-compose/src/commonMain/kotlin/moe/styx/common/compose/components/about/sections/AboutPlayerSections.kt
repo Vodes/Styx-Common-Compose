@@ -39,7 +39,9 @@ internal fun DesktopPlayerSection() {
 internal fun AndroidPlayerSection() {
     Column(Modifier.padding(4.dp)) {
         Text("The default player uses libmpv via edde746's mpv-build with a custom Styx UI on top.")
-        Text("An experimental AndroidX Media3 backend is also available in Player Settings, using Jellyfin's FFmpeg decoder and libass-android for subtitles.")
+        Text(
+            "An experimental AndroidX Media3 backend is also available in Player Settings, using Jellyfin's FFmpeg decoder and libass-android for subtitles."
+        )
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
             BasicChip(
                 "mpv-build",

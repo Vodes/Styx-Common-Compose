@@ -45,8 +45,8 @@ object RequestQueue : LifecycleTrackedJob() {
     }
 
     private suspend fun syncFavs(favs: QueuedFavChanges) {
-        if (ServerStatus.lastKnown != ServerStatus.UNKNOWN && isLoggedIn()
-            && sendObject(Endpoints.FAVOURITES_SYNC, favs)
+        if (ServerStatus.lastKnown != ServerStatus.UNKNOWN && isLoggedIn() &&
+            sendObject(Endpoints.FAVOURITES_SYNC, favs)
         ) {
             Storage.stores.queuedFavStore.set(QueuedFavChanges())
             Log.i { "Synced queued up favourites" }
@@ -54,8 +54,8 @@ object RequestQueue : LifecycleTrackedJob() {
     }
 
     private suspend fun syncWatched(watched: QueuedWatchedChanges) {
-        if (ServerStatus.lastKnown != ServerStatus.UNKNOWN && isLoggedIn()
-            && sendObject(Endpoints.WATCHED_SYNC, watched)
+        if (ServerStatus.lastKnown != ServerStatus.UNKNOWN && isLoggedIn() &&
+            sendObject(Endpoints.WATCHED_SYNC, watched)
         ) {
             Stores.queuedWatchedStore.set(QueuedWatchedChanges())
             Log.i { "Synced queued up watch progress" }

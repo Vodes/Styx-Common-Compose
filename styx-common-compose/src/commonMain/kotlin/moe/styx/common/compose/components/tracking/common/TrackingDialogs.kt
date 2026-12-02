@@ -75,7 +75,9 @@ fun EpisodeDialog(current: Int, max: Int?, onDismiss: () -> Unit, onUpdate: (Int
             }
         },
         setup = NumberPickerSetup(
-            min = 0, max = max ?: Int.MAX_VALUE, stepSize = 1
+            min = 0,
+            max = max ?: Int.MAX_VALUE,
+            stepSize = 1
         )
     )
 }
@@ -116,7 +118,8 @@ fun NumberDialog(
             if (it.dismissed) {
                 onUpdate(if (currentValue != valueIn) currentValue else null)
             }
-        }) {
+        }
+    ) {
         Column(Modifier.fillMaxWidth(0.6F), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val stepStr = if (representAsInt) step.toInt() else step

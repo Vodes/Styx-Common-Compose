@@ -170,11 +170,10 @@ fun EpisodeList(
                                 .dynamicClick(regularClick = {
                                     if (!showSelection.value)
                                         failedToPlayMessage = onPlay(entry)
+                                    else if (selected.contains(entry.GUID))
+                                        selected.remove(entry.GUID)
                                     else
-                                        if (selected.contains(entry.GUID))
-                                            selected.remove(entry.GUID)
-                                        else
-                                            selected.add(entry.GUID)
+                                        selected.add(entry.GUID)
                                 }) {
                                     showSelection.value = !showSelection.value
                                 },
@@ -211,7 +210,8 @@ fun SelectedCard(selected: SnapshotStateList<String>, entries: List<MediaEntry>,
         Row {
             Text(
                 if (selected.isNotEmpty()) "Selected: ${selected.size}" else "Selection",
-                modifier = Modifier.padding(6.dp, 5.dp).weight(1f), style = MaterialTheme.typography.labelMedium
+                modifier = Modifier.padding(6.dp, 5.dp).weight(1f),
+                style = MaterialTheme.typography.labelMedium
             )
             IconButtonWithTooltip(Icons.Default.Visibility, "Set Watched") {
                 if (selected.isEmpty())

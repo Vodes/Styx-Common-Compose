@@ -71,10 +71,13 @@ inline fun <reified T> sendObjectWithResponse(endpoint: Endpoints, data: T?): Ap
         Log.d { "sendObjectWithResponse Request to: ${endpoint.name}" }
 
     val request = runCatching {
-        httpClient.submitForm(endpoint.url(), formParameters = parameters {
-            append("token", login!!.accessToken)
-            append("content", json.encodeToString(data))
-        })
+        httpClient.submitForm(
+            endpoint.url(),
+            formParameters = parameters {
+                append("token", login!!.accessToken)
+                append("content", json.encodeToString(data))
+            }
+        )
     }.onFailure {
         Log.e("sendObjectWithResponse for Endpoint $endpoint", it) { "Request Failed" }
             .also { ServerStatus.lastKnown = ServerStatus.UNKNOWN }
@@ -87,7 +90,7 @@ inline fun <reified T> sendObjectWithResponse(endpoint: Endpoints, data: T?): Ap
 
     if (!request.status.isSuccess()) {
         val body = request.bodyAsText()
-        Log.e { "Request Failed for Endpoint `$endpoint`\n${body}" }
+        Log.e { "Request Failed for Endpoint `$endpoint`\n$body" }
     }
 
     val response = runCatching {
@@ -125,13 +128,15 @@ inline fun <reified T> getObject(endpoint: Endpoints, withAuth: Boolean = false)
                 url(endpoint.url())
             }
         } else {
-            httpClient.submitForm(endpoint.url(), formParameters = parameters {
-                append("token", login!!.accessToken)
-            }) {
+            httpClient.submitForm(
+                endpoint.url(),
+                formParameters = parameters {
+                    append("token", login!!.accessToken)
+                }
+            ) {
                 method = HttpMethod.Post
             }
         }
-
     }.onFailure {
         Log.e("getObject for Endpoint $endpoint", it) { "Request Failed" }
             .also { ServerStatus.lastKnown = ServerStatus.UNKNOWN }

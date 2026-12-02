@@ -112,25 +112,29 @@ object Storage {
                 jobs.add(launch(dataLoaderDispatcher) { Stores.imageStore.updateFromEndpoint(Endpoints.IMAGES) })
                 jobs.add(launch(dataLoaderDispatcher) { Stores.mediainfoStore.updateFromEndpoint(Endpoints.MEDIAINFO) })
                 if (shouldUpdateMedia)
-                    jobs.add(launch(dataLoaderDispatcher) {
-                        val mediaResult = getList<Media>(Endpoints.MEDIA)
-                        if (mediaResult.httpCode !in 200..203 || mediaResult.result.isFailure)
-                            mediaFailed = true
-                        else
-                            runCatching { Stores.mediaStore.set(mediaResult.result.getOrNull()!!) }.onFailure {
+                    jobs.add(
+                        launch(dataLoaderDispatcher) {
+                            val mediaResult = getList<Media>(Endpoints.MEDIA)
+                            if (mediaResult.httpCode !in 200..203 || mediaResult.result.isFailure)
                                 mediaFailed = true
-                            }
-                    })
+                            else
+                                runCatching { Stores.mediaStore.set(mediaResult.result.getOrNull()!!) }.onFailure {
+                                    mediaFailed = true
+                                }
+                        }
+                    )
                 if (shouldUpdateEntries)
-                    jobs.add(launch(dataLoaderDispatcher) {
-                        val entryResult = getList<MediaEntry>(Endpoints.MEDIA_ENTRIES)
-                        if (entryResult.httpCode !in 200..203 || entryResult.result.isFailure)
-                            entriesFailed = true
-                        else
-                            runCatching { Stores.entryStore.set(entryResult.result.getOrNull()!!) }.onFailure {
+                    jobs.add(
+                        launch(dataLoaderDispatcher) {
+                            val entryResult = getList<MediaEntry>(Endpoints.MEDIA_ENTRIES)
+                            if (entryResult.httpCode !in 200..203 || entryResult.result.isFailure)
                                 entriesFailed = true
-                            }
-                    })
+                            else
+                                runCatching { Stores.entryStore.set(entryResult.result.getOrNull()!!) }.onFailure {
+                                    entriesFailed = true
+                                }
+                        }
+                    )
             }
             jobs.joinAll()
             val current = currentUnixSeconds()

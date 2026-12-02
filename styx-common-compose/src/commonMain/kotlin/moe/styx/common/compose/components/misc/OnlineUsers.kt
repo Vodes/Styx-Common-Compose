@@ -91,7 +91,8 @@ fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryL
                                 "${parentMedia.name}${if (parentMedia.isSeries.toBoolean()) " - ${entry.entryNumber}" else ""}",
                                 Modifier.clickable {
                                     onClickMedia(parentMedia)
-                                }, style = MaterialTheme.typography.bodyMedium
+                                },
+                                style = MaterialTheme.typography.bodyMedium
                             )
                     }
                 }
@@ -162,9 +163,10 @@ private fun List<ActiveUser>.resolveWithMaps(
     ResolvedActiveUser(user, entry, parentMedia)
 }
 
-fun List<ActiveUser>.resolveWith(storage: moe.styx.common.compose.viewmodels.MainDataViewModelStorage): List<ResolvedActiveUser> {
-    return resolveWithMaps(storage.entryById, storage.mediaById)
-}
+fun List<ActiveUser>.resolveWith(storage: moe.styx.common.compose.viewmodels.MainDataViewModelStorage): List<ResolvedActiveUser> = resolveWithMaps(
+    storage.entryById,
+    storage.mediaById
+)
 
 fun deviceTypeIcon(deviceType: String?): ImageVector = when (deviceType?.uppercase()) {
     "PC" -> Icons.Outlined.DesktopWindows

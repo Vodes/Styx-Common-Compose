@@ -26,17 +26,13 @@ val ScreenModel.screenModelScope: CoroutineScope
 inline fun <reified T : ScreenModel> rememberScreenModel(
     tag: String? = null,
     crossinline factory: @DisallowComposableCalls () -> T
-): T {
-    return vortexRememberScreenModel(tag) { factory() }
-}
+): T = vortexRememberScreenModel(tag) { factory() }
 
 @Composable
 inline fun <reified T : ScreenModel> Navigator.rememberNavigatorScreenModel(
     tag: String? = null,
     crossinline factory: @DisallowComposableCalls () -> T
-): T {
-    return vortexRememberNavigatorScreenModel(tag) { factory() }
-}
+): T = vortexRememberNavigatorScreenModel(tag) { factory() }
 
 @Composable
 fun Navigator(

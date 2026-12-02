@@ -10,14 +10,12 @@ fun Long.readableSize(useBinary: Boolean = false): String {
     var current = this.toDouble()
     while (floor((current / divisor)) > 0) {
         current = (current / divisor)
-        steps++;
+        steps++
     }
     return "${if (steps > 2) current.roundToDecimals(1) else current.roundToDecimals(2)} ${units[steps]}"
 }
 
-fun String.removeSomeHTMLTags(): String {
-    return this.replace("<i>", "").replace("</i>", "").replace("<b>", "").replace("</b>", "")
-}
+fun String.removeSomeHTMLTags(): String = this.replace("<i>", "").replace("</i>", "").replace("<b>", "").replace("</b>", "")
 
 private val appendedNumberRegex = "([0-9A-Fa-f]{8}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{12})-\\d+".toRegex()
 

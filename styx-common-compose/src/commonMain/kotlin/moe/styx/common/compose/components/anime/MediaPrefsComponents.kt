@@ -73,7 +73,8 @@ fun MediaPreferencesIconButton(preferences: MediaPreferences?, media: Media, mai
         onUpdatePrefs = { prefs ->
             localPrefs = prefs
             pendingSubmit = prefs
-        })
+        }
+    )
 }
 
 @Composable

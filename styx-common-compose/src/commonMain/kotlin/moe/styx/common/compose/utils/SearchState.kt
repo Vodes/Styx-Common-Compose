@@ -80,6 +80,7 @@ data class SearchState(
         } else {
             when (sortType) {
                 SortType.ADDED -> if (sortDescending) filtered.sortedByDescending { it.added } else filtered.sortedBy { it.added }
+
                 SortType.NAME -> filtered.sortedWith(
                     if (sortDescending) {
                         Comparator { a, b -> b.name.compareTo(a.name, ignoreCase = true) }

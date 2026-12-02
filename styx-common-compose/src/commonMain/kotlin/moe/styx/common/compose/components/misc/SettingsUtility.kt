@@ -217,10 +217,13 @@ object Toggles {
                 FlowRow(Modifier.padding(4.dp), verticalArrangement = Arrangement.Top) {
                     for (choice in choices) {
                         val interactionSource = remember { MutableInteractionSource() }
-                        Row(Modifier.padding(8.dp, 4.dp).clickable(interactionSource, null) {
-                            currentValue = choice
-                            onValueChange(currentValue)
-                        }, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.padding(8.dp, 4.dp).clickable(interactionSource, null) {
+                                currentValue = choice
+                                onValueChange(currentValue)
+                            },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             RadioButton(selected = currentValue eqI choice, onClick = {
                                 currentValue = choice
                                 onValueChange(currentValue)

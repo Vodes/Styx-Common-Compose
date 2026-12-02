@@ -29,7 +29,9 @@ fun TextWithCheckBox(title: String, value: Boolean, modifier: Modifier = Modifie
         ) {
             Text(text = title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Checkbox(
-                checked = value, enabled = enabled, onCheckedChange = if (isTv) null else { updated -> onUpdate(updated) },
+                checked = value,
+                enabled = enabled,
+                onCheckedChange = if (isTv) null else { updated -> onUpdate(updated) },
                 modifier = Modifier.focusProperties {
                     canFocus = false
                 }

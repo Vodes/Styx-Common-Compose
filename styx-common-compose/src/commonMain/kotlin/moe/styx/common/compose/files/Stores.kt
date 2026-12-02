@@ -93,7 +93,6 @@ object Stores {
         storeOf(Path("${appConfig().appStoragePath}/store/fav-search.json"), SearchState(), json = json)
     }
 
-    suspend fun needsRefresh(): Boolean {
-        return mediaStore.getOrEmpty().isEmpty() || entryStore.getOrEmpty().isEmpty() || lastLoaded < (currentUnixSeconds() - 3600)
-    }
+    suspend fun needsRefresh(): Boolean =
+        mediaStore.getOrEmpty().isEmpty() || entryStore.getOrEmpty().isEmpty() || lastLoaded < (currentUnixSeconds() - 3600)
 }

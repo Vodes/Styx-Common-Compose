@@ -31,9 +31,7 @@ private val cachedHardwareInfo: DeviceInfo by lazy {
     )
 }
 
-actual fun fetchDeviceInfo(): DeviceInfo {
-    return cachedHardwareInfo.copy(appSecret = appConfig().appSecret)
-}
+actual fun fetchDeviceInfo(): DeviceInfo = cachedHardwareInfo.copy(appSecret = appConfig().appSecret)
 
 actual fun openURI(uri: String?) {
     if (uri.isNullOrBlank())

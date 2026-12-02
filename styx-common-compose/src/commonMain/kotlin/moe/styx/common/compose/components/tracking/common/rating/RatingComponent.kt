@@ -38,7 +38,6 @@ fun RatingComponent(scoreIn: Float, scoreFormat: ScoreFormat, isEnabled: Boolean
         else -> false
     }
 
-
     Container(!layoutSizes.isWide && shouldBeInline) {
         ElevatedSurface(
             Modifier.padding(3.dp),

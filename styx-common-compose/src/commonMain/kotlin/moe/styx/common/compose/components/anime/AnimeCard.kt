@@ -120,7 +120,8 @@ internal fun AnimeCardBadge(num: Int, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                num.toString(), softWrap = false,
+                num.toString(),
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 style = if (num >= 100) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondary,
@@ -147,9 +148,12 @@ internal fun BoxScope.AnimeCardName(modifier: Modifier = Modifier, shadowAlpha: 
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(5.dp)) {
                 Text(
-                    mediaName, modifier = Modifier.zIndex(2f).align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurface.copy(textAlpha), softWrap = false,
-                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall
+                    mediaName,
+                    modifier = Modifier.zIndex(2f).align(Alignment.Center),
+                    color = MaterialTheme.colorScheme.onSurface.copy(textAlpha),
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
