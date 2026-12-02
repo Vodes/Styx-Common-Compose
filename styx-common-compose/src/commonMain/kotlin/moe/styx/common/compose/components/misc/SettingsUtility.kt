@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.styx.common.compose.components.AppShapes
 import moe.styx.common.compose.components.buttons.ExpandIconButton
+import moe.styx.common.compose.components.buttons.IconButtonWithTooltip
 import moe.styx.common.compose.extensions.requestFocusSafely
 import moe.styx.common.compose.utils.LocalIsTv
 import moe.styx.common.extension.eqI
@@ -231,6 +234,70 @@ object Toggles {
                             Text(choice, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun ContainerStepper(
+        title: String,
+        description: String? = null,
+        modifier: Modifier = Modifier.fillMaxWidth(),
+        paddingValues: PaddingValues = PaddingValues(8.dp, 4.dp),
+        clipShape: Shape = AppShapes.large,
+        enabled: Boolean = true,
+        decreaseTooltip: String = "Decrease",
+        increaseTooltip: String = "Increase",
+        canDecrease: Boolean = enabled,
+        canIncrease: Boolean = enabled,
+        onDecrease: () -> Unit,
+        onIncrease: () -> Unit
+    ) {
+        val decreaseEnabled = enabled && canDecrease
+        val increaseEnabled = enabled && canIncrease
+        Surface(
+            modifier = modifier.padding(paddingValues),
+            shape = clipShape,
+            color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shadowElevation = 2.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.padding(10.dp).weight(1f), horizontalAlignment = Alignment.Start) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge)
+                    if (!description.isNullOrBlank()) {
+                        Text(description, Modifier.padding(1.dp, 3.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Row(
+                    Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButtonWithTooltip(
+                        Icons.Outlined.Remove,
+                        decreaseTooltip,
+                        enabled = decreaseEnabled,
+                        tint = if (decreaseEnabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        },
+                        onClick = onDecrease
+                    )
+                    IconButtonWithTooltip(
+                        Icons.Outlined.Add,
+                        increaseTooltip,
+                        enabled = increaseEnabled,
+                        tint = if (increaseEnabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        },
+                        onClick = onIncrease
+                    )
                 }
             }
         }
