@@ -8,7 +8,6 @@ import moe.styx.common.Platform
 import moe.styx.common.util.Log
 
 abstract class LifecycleTrackedJob(val shouldBeStopped: Boolean = true) {
-    internal var runJob: Boolean = true
     private var currentJob: Job? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -43,6 +42,10 @@ abstract class LifecycleTrackedJob(val shouldBeStopped: Boolean = true) {
         startTrackedJob()
     }
 
+    fun stop() {
+        dispatch { requestStop() }
+    }
+
     protected fun startTrackedJob() {
         dispatch { requestStart() }
     }
@@ -53,14 +56,17 @@ abstract class LifecycleTrackedJob(val shouldBeStopped: Boolean = true) {
 
             Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
                 if (shouldBeStopped) {
-                    runJob = false
-                    pendingRestart = null
-                    currentJob?.cancel()
+                    requestStop()
                 }
             }
 
             else -> {}
         }
+    }
+
+    private fun requestStop() {
+        pendingRestart = null
+        currentJob?.cancel()
     }
 
     private fun requestStart() {
@@ -81,7 +87,6 @@ abstract class LifecycleTrackedJob(val shouldBeStopped: Boolean = true) {
     }
 
     private fun startJob() {
-        runJob = true
         currentJob = createJob()
     }
 }

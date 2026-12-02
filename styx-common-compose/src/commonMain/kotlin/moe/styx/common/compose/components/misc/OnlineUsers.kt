@@ -17,21 +17,24 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import moe.styx.common.compose.files.Storage
 import moe.styx.common.compose.files.collectWithEmptyInitial
-import moe.styx.common.compose.threads.Heartbeats
-import moe.styx.common.data.ActiveUser
+import moe.styx.common.compose.threads.StyxGateway
 import moe.styx.common.data.Media
 import moe.styx.common.data.MediaEntry
+import moe.styx.common.data.gateway.PresenceEntry
 import moe.styx.common.extension.toBoolean
 
 @Composable
 fun OnlineUsersIcon(onClickMedia: (Media) -> Unit) {
     var showUserDropDown by remember { mutableStateOf(false) }
-    val users by Heartbeats.currentUserState.collectAsState()
-    val numUsers = remember(users) { users.distinctBy { it.user.GUID }.size }
+    val users by StyxGateway.onlineDevices.collectAsState()
+    val numUsers = remember(users) { users.distinctUserCount() }
 
     UsersIconWithNum(numUsers) {
-        showUserDropDown = if (showUserDropDown) false
-        else numUsers > 0
+        showUserDropDown = if (showUserDropDown) {
+            false
+        } else {
+            numUsers > 0
+        }
     }
     DropdownMenu(
         expanded = showUserDropDown,
@@ -45,7 +48,7 @@ fun OnlineUsersIcon(onClickMedia: (Media) -> Unit) {
 }
 
 @Composable
-private fun OnlineUsersDropdownContent(users: List<ActiveUser>, onClickMedia: (Media) -> Unit) {
+private fun OnlineUsersDropdownContent(users: List<PresenceEntry>, onClickMedia: (Media) -> Unit) {
     val mediaList by Storage.stores.mediaStore.collectWithEmptyInitial()
     val entryList by Storage.stores.entryStore.collectWithEmptyInitial()
     UserListComponent(users, mediaList, entryList, onClickMedia)
@@ -63,24 +66,25 @@ fun UsersIconWithNum(num: Int, onClick: () -> Unit) {
 }
 
 @Composable
-fun UserListComponent(userList: List<ActiveUser>, mediaList: List<Media>, entryList: List<MediaEntry>, onClickMedia: (Media) -> Unit) {
+fun UserListComponent(userList: List<PresenceEntry>, mediaList: List<Media>, entryList: List<MediaEntry>, onClickMedia: (Media) -> Unit) {
     val resolvedUsers = remember(userList, mediaList, entryList) {
-        val hasActivity = userList.any { it.mediaActivity != null }
+        val hasActivity = userList.any { it.activity != null }
         val entryById = if (hasActivity) entryList.associateBy { it.GUID.lowercase() } else emptyMap()
         val mediaById = if (hasActivity) mediaList.associateBy { it.GUID.lowercase() } else emptyMap()
         userList.resolveWithMaps(entryById, mediaById)
     }
-    resolvedUsers.forEachIndexed { index, (user, entry, parentMedia) ->
+    resolvedUsers.forEachIndexed { index, (presence, entry, parentMedia, displayTitle) ->
         if (index != 0)
             HorizontalDivider(Modifier.fillMaxWidth().padding(10.dp, 10.dp), thickness = 1.dp)
 
         Row(Modifier.padding(10.dp, if (index != 0) 0.dp else 5.dp, 0.dp, 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(deviceTypeIcon(user.deviceType), user.deviceType.ifBlank { "Unknown" })
+            Icon(deviceTypeIcon(presence.deviceType), presence.deviceType.ifBlank { "Unknown" })
             Column(Modifier.padding(10.dp, 0.dp)) {
-                Text(user.user.name, Modifier.padding(3.dp, 0.dp, 0.dp, 0.dp), style = MaterialTheme.typography.titleMedium)
-                if (user.mediaActivity != null) {
+                Text(displayTitle, Modifier.padding(3.dp, 0.dp, 0.dp, 0.dp), style = MaterialTheme.typography.titleMedium)
+                val activity = presence.activity
+                if (activity != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (user.mediaActivity!!.playing)
+                        if (activity.playing)
                             Icon(Icons.Filled.PlayArrow, "Playing", Modifier.size(30.dp).padding(0.dp, 0.dp, 10.dp, 0.dp))
                         else
                             Icon(Icons.Filled.Pause, "Paused", Modifier.size(30.dp).padding(0.dp, 0.dp, 10.dp, 0.dp))
@@ -148,25 +152,31 @@ private val TvGenIcon: ImageVector by lazy {
     }.build()
 }
 
-data class ResolvedActiveUser(
-    val activeUser: ActiveUser,
+data class ResolvedPresenceEntry(
+    val presence: PresenceEntry,
     val entry: MediaEntry?,
-    val media: Media?
+    val media: Media?,
+    val displayName: String
 )
 
-private fun List<ActiveUser>.resolveWithMaps(
+fun List<PresenceEntry>.distinctUserCount(): Int = distinctBy { it.userId.lowercase() }.size
+
+internal fun List<PresenceEntry>.resolveWithMaps(
     entryById: Map<String, MediaEntry>,
     mediaById: Map<String, Media>
-): List<ResolvedActiveUser> = map { user ->
-    val entry = user.mediaActivity?.mediaEntry?.lowercase()?.let(entryById::get)
-    val parentMedia = entry?.mediaID?.lowercase()?.let(mediaById::get)
-    ResolvedActiveUser(user, entry, parentMedia)
+): List<ResolvedPresenceEntry> {
+    val deviceCounts = groupingBy { it.userId.lowercase() }.eachCount()
+    return map { presence ->
+        val entry = presence.activity?.mediaEntryId?.lowercase()?.let(entryById::get)
+        val parentMedia = entry?.mediaID?.lowercase()?.let(mediaById::get)
+        val showDeviceName = (deviceCounts[presence.userId.lowercase()] ?: 0) > 1 && !presence.deviceName.isNullOrBlank()
+        val displayName = if (showDeviceName) "${presence.userName} (${presence.deviceName})" else presence.userName
+        ResolvedPresenceEntry(presence, entry, parentMedia, displayName)
+    }
 }
 
-fun List<ActiveUser>.resolveWith(storage: moe.styx.common.compose.viewmodels.MainDataViewModelStorage): List<ResolvedActiveUser> = resolveWithMaps(
-    storage.entryById,
-    storage.mediaById
-)
+fun List<PresenceEntry>.resolveWith(storage: moe.styx.common.compose.viewmodels.MainDataViewModelStorage): List<ResolvedPresenceEntry> =
+    resolveWithMaps(storage.entryById, storage.mediaById)
 
 fun deviceTypeIcon(deviceType: String?): ImageVector = when (deviceType?.uppercase()) {
     "PC" -> Icons.Outlined.DesktopWindows

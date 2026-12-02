@@ -2,6 +2,7 @@ package moe.styx.common.compose.threads
 
 import io.github.xxfast.kstore.extensions.getOrEmpty
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import moe.styx.common.compose.files.*
 import moe.styx.common.compose.http.Endpoints
 import moe.styx.common.compose.http.isLoggedIn
@@ -18,48 +19,88 @@ import moe.styx.common.util.launchThreaded
 
 object RequestQueue : LifecycleTrackedJob() {
 
+    private val flushSignal = Channel<Unit>(Channel.CONFLATED)
+
+    fun triggerFlush() {
+        flushSignal.trySend(Unit)
+    }
+
+    private suspend fun waitForNextCycle(delayMs: Long) {
+        withTimeoutOrNull(delayMs) {
+            flushSignal.receive()
+        }
+    }
+
     override fun createJob(): Job = launchGlobal {
-        delay(3000)
+        waitForNextCycle(3000L)
         while (isActive) {
-            if (ServerStatus.lastKnown == ServerStatus.UNKNOWN || !isLoggedIn()) {
-                delay(30000L)
-                ensureActive()
-                continue
-            }
             ensureActive()
             val favStore = Stores.queuedFavStore.getOrDefault()
-            if (favStore.toAdd.isNotEmpty() || favStore.toRemove.isNotEmpty()) {
-                syncFavs(favStore)
-            }
             val watchedStore = Stores.queuedWatchedStore.getOrDefault()
-            if (watchedStore.toUpdate.isNotEmpty() || watchedStore.toRemove.isNotEmpty()) {
-                syncWatched(watchedStore)
+            val prefStore = Stores.queuedPrefsStore.getOrEmpty()
+            val hasPending = favStore.toAdd.isNotEmpty() ||
+                favStore.toRemove.isNotEmpty() ||
+                watchedStore.toUpdate.isNotEmpty() ||
+                watchedStore.toRemove.isNotEmpty() ||
+                prefStore.isNotEmpty()
+
+            if (!hasPending) {
+                waitForNextCycle(15000L)
+                continue
             }
 
-            val prefStore = Stores.queuedPrefsStore.getOrEmpty()
-            if (prefStore.isNotEmpty()) {
-                prefStore.forEach { updateMediaPreference(it) }
+            if (!isLoggedIn()) {
+                waitForNextCycle(30000L)
+                continue
             }
-            delay(15000L)
+
+            // Attempt REST flush even when ServerStatus.lastKnown == UNKNOWN so REST sync remains
+            // independent of WebSocket connectivity.
+            var anyFailed = false
+            if (favStore.toAdd.isNotEmpty() || favStore.toRemove.isNotEmpty()) {
+                if (!syncFavs(favStore)) anyFailed = true
+            }
+            if (watchedStore.toUpdate.isNotEmpty() || watchedStore.toRemove.isNotEmpty()) {
+                if (!syncWatched(watchedStore)) anyFailed = true
+            }
+            if (prefStore.isNotEmpty()) {
+                if (!syncPrefs(prefStore)) anyFailed = true
+            }
+            waitForNextCycle(if (anyFailed || ServerStatus.lastKnown == ServerStatus.UNKNOWN) 30000L else 15000L)
         }
     }
 
-    private suspend fun syncFavs(favs: QueuedFavChanges) {
-        if (ServerStatus.lastKnown != ServerStatus.UNKNOWN && isLoggedIn() &&
-            sendObject(Endpoints.FAVOURITES_SYNC, favs)
-        ) {
+    private suspend fun syncFavs(favs: QueuedFavChanges): Boolean {
+        if (isLoggedIn() && sendObject(Endpoints.FAVOURITES_SYNC, favs)) {
             Storage.stores.queuedFavStore.set(QueuedFavChanges())
             Log.i { "Synced queued up favourites" }
+            return true
         }
+        return false
     }
 
-    private suspend fun syncWatched(watched: QueuedWatchedChanges) {
-        if (ServerStatus.lastKnown != ServerStatus.UNKNOWN && isLoggedIn() &&
-            sendObject(Endpoints.WATCHED_SYNC, watched)
-        ) {
+    private suspend fun syncWatched(watched: QueuedWatchedChanges): Boolean {
+        if (isLoggedIn() && sendObject(Endpoints.WATCHED_SYNC, watched)) {
             Stores.queuedWatchedStore.set(QueuedWatchedChanges())
             Log.i { "Synced queued up watch progress" }
+            return true
         }
+        return false
+    }
+
+    private suspend fun syncPrefs(prefs: List<UserMediaPreferences>): Boolean {
+        if (!isLoggedIn()) return false
+        var allSucceeded = true
+        for (pref in prefs) {
+            if (sendObject(Endpoints.MEDIA_PREFS_UPDATE, pref)) {
+                Storage.stores.queuedPrefsStore.updateList { list ->
+                    list.removeAll { it.mediaID eqI pref.mediaID }
+                }
+            } else {
+                allSucceeded = false
+            }
+        }
+        return allSucceeded
     }
 
     fun updateMediaPreference(preference: UserMediaPreferences): Pair<Job, Job>? {

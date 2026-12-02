@@ -7,18 +7,9 @@ import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import moe.styx.common.compose.utils.ServerStatus
 import moe.styx.common.data.ApiResponse
-import moe.styx.common.extension.currentUnixSeconds
 import moe.styx.common.http.httpClient
 import moe.styx.common.json
 import moe.styx.common.util.Log
-
-@PublishedApi
-internal suspend fun ensureValidLogin(): Boolean {
-    if (login == null || currentUnixSeconds() > login!!.tokenExpiry) {
-        return isLoggedIn()
-    }
-    return true
-}
 
 /**
  * Function to receive a list of objects from an API endpoint.
@@ -27,15 +18,14 @@ internal suspend fun ensureValidLogin(): Boolean {
  * @return List of objects deserialized with the type defined
  */
 suspend inline fun <reified T> getList(endpoint: Endpoints): ReceiveListResult<List<T>?> {
-    if (!ensureValidLogin()) {
-        return ReceiveListResult(-1, Result.failure(Exception("Not logged in.")))
-    }
+    val activeLogin = ensureValidLogin()
+        ?: return ReceiveListResult(-1, Result.failure(Exception("Not logged in.")))
     Log.d { "getList Request to: ${endpoint.name}" }
     val response = runCatching {
         httpClient.submitForm(
             endpoint.url(),
             formParameters = Parameters.build {
-                append("token", login!!.accessToken)
+                append("token", activeLogin.accessToken)
             }
         )
     }.onFailure {
@@ -64,17 +54,14 @@ suspend inline fun <reified T> getList(endpoint: Endpoints): ReceiveListResult<L
  * @return Generic ApiResponse or null
  */
 inline fun <reified T> sendObjectWithResponse(endpoint: Endpoints, data: T?): ApiResponse? = runBlocking {
-    if (!ensureValidLogin()) {
-        return@runBlocking null
-    }
-    if (endpoint != Endpoints.HEARTBEAT)
-        Log.d { "sendObjectWithResponse Request to: ${endpoint.name}" }
+    val activeLogin = ensureValidLogin() ?: return@runBlocking null
+    Log.d { "sendObjectWithResponse Request to: ${endpoint.name}" }
 
     val request = runCatching {
         httpClient.submitForm(
             endpoint.url(),
             formParameters = parameters {
-                append("token", login!!.accessToken)
+                append("token", activeLogin.accessToken)
                 append("content", json.encodeToString(data))
             }
         )
@@ -85,8 +72,7 @@ inline fun <reified T> sendObjectWithResponse(endpoint: Endpoints, data: T?): Ap
 
     ServerStatus.setLastKnown(request.status)
 
-    if (endpoint != Endpoints.HEARTBEAT)
-        Log.d { "sendObjectWithResponse Request response code for ${endpoint.name}: ${request.status.value}" }
+    Log.d { "sendObjectWithResponse Request response code for ${endpoint.name}: ${request.status.value}" }
 
     if (!request.status.isSuccess()) {
         val body = request.bodyAsText()
@@ -117,13 +103,15 @@ inline fun <reified T> sendObject(endpoint: Endpoints, data: T?): Boolean = runB
  * @return Object deserialized with the type defined
  */
 inline fun <reified T> getObject(endpoint: Endpoints, withAuth: Boolean = false): T? = runBlocking {
-    if (withAuth && !ensureValidLogin()) {
-        return@runBlocking null
+    val activeLogin = if (withAuth) {
+        ensureValidLogin() ?: return@runBlocking null
+    } else {
+        null
     }
     Log.d { "getObject Request to: ${endpoint.name}" }
 
     val response = runCatching {
-        if (!withAuth) {
+        if (activeLogin == null) {
             httpClient.get {
                 url(endpoint.url())
             }
@@ -131,7 +119,7 @@ inline fun <reified T> getObject(endpoint: Endpoints, withAuth: Boolean = false)
             httpClient.submitForm(
                 endpoint.url(),
                 formParameters = parameters {
-                    append("token", login!!.accessToken)
+                    append("token", activeLogin.accessToken)
                 }
             ) {
                 method = HttpMethod.Post
