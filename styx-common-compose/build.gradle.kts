@@ -20,7 +20,7 @@ ktlint {
 }
 
 group = "moe.styx"
-version = (System.getenv("SNAPSHOT_COMMIT") ?: "").ifBlank { "0.7.2" }
+version = (System.getenv("SNAPSHOT_COMMIT") ?: "").ifBlank { "0.7.3" }
 
 kotlin {
     applyDefaultHierarchyTemplate()
@@ -36,7 +36,11 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
         namespace = "moe.styx.commonCompose"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources.enable = true
     }
@@ -46,10 +50,10 @@ kotlin {
     sourceSets {
         getByName("commonMain") {
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.material3)
-                implementation(compose.materialIconsExtended)
-                implementation(compose.components.resources)
+                implementation(libs.compose.runtime)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.material.icons.extended)
+                implementation(libs.compose.components.resources)
 
                 api(libs.styx.common)
                 api(libs.styx.mal)
