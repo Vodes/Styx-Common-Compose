@@ -32,29 +32,32 @@ fun TvSelectableSurface(
     val isTv = LocalIsTv.current
     var isFocused by remember { mutableStateOf(false) }
 
+    val colors = MaterialTheme.colorScheme
     val containerColor = if (isTv) {
         when {
-            !enabled -> MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp).copy(alpha = 0.5f)
-            isFocused -> MaterialTheme.colorScheme.primaryContainer
-            else -> MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)
+            !enabled -> colors.surfaceContainer
+            isFocused -> colors.primaryContainer
+            else -> colors.surfaceContainerHigh
         }
     } else {
-        MaterialTheme.colorScheme.surfaceColorAtElevation(nonTvElevation)
+        colors.surfaceColorAtElevation(nonTvElevation)
     }
 
     val contentColor = if (isTv) {
         when {
-            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            isFocused -> MaterialTheme.colorScheme.onPrimaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
+            !enabled -> colors.onSurface.copy(alpha = 0.68f)
+            isFocused -> colors.onPrimaryContainer
+            else -> colors.onSurface
         }
     } else {
-        MaterialTheme.colorScheme.onSurface
+        colors.onSurface
     }
 
     val borderStroke = when {
-        isTv && isFocused && enabled -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))
+        isTv && isFocused && enabled -> BorderStroke(2.dp, colors.primary)
+        isTv && !enabled -> BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.22f))
+        isTv -> BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.36f))
+        else -> BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.42f))
     }
 
     Surface(
@@ -75,7 +78,7 @@ fun TvSelectableSurface(
         contentColor = contentColor,
         border = borderStroke,
         tonalElevation = if (isTv) 0.dp else nonTvTonalElevation,
-        shadowElevation = if (isTv) 2.dp else nonTvShadowElevation,
+        shadowElevation = if (isTv) (if (isFocused && enabled) 2.dp else 0.dp) else nonTvShadowElevation,
         content = content
     )
 }

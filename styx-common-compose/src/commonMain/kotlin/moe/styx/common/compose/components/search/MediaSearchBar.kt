@@ -2,22 +2,27 @@ package moe.styx.common.compose.components.search
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.xxfast.kstore.KStore
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import moe.styx.common.compose.components.AppShapes
 import moe.styx.common.compose.components.buttons.IconButtonWithTooltip
+import moe.styx.common.compose.components.misc.StyxDropdownMenu
+import moe.styx.common.compose.components.misc.styxMenuDividerColor
 import moe.styx.common.compose.utils.SearchState
 import moe.styx.common.compose.utils.SortType
 import moe.styx.common.data.Category
@@ -70,16 +75,18 @@ class MediaSearch(
             },
             trailingIcon = {
                 var showSort by remember { mutableStateOf(false) }
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!favs) {
                         IconButtonWithTooltip(if (showFilters) Icons.Filled.FilterAltOff else Icons.Filled.FilterAlt, "Show filters") {
                             showFilters = !showFilters
                         }
                     }
-                    IconButtonWithTooltip(Icons.Filled.MoreVert, "Sorting") { showSort = true }
-                }
-                SortDropdown(showSort, internalState, onDismiss = { showSort = false }) {
-                    updateState { state -> state.copy(sortType = it.first, sortDescending = it.second) }
+                    Box {
+                        IconButtonWithTooltip(Icons.Filled.MoreVert, "Sorting") { showSort = true }
+                        SortDropdown(showSort, internalState, onDismiss = { showSort = false }) {
+                            updateState { state -> state.copy(sortType = it.first, sortDescending = it.second) }
+                        }
+                    }
                 }
             }
         )
@@ -108,20 +115,59 @@ class MediaSearch(
 fun SortDropdown(expanded: Boolean, initialState: SearchState, onDismiss: () -> Unit, onChange: (Pair<SortType, Boolean>) -> Unit) {
     val initialType = initialState.sortType
     val descending = initialState.sortDescending
-    DropdownMenu(expanded, onDismissRequest = onDismiss) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Sort by", Modifier.padding(15.dp, 10.dp))
+    val colors = MaterialTheme.colorScheme
+    StyxDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 210.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Sort by",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceVariant
+            )
             IconButtonWithTooltip(
-                if (descending) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                if (descending) "Sort ascending" else "Sort descending"
+                if (descending) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                if (descending) "Descending (click for ascending)" else "Ascending (click for descending)",
+                tint = colors.primary
             ) { onChange(initialType to !descending) }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+            color = styxMenuDividerColor()
+        )
         SortType.entries.forEach { type ->
+            val selected = initialType == type
             DropdownMenuItem(
-                text = { Text(type.displayName) },
-                enabled = initialType != type,
+                text = {
+                    Text(
+                        text = type.displayName,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) colors.primary else colors.onSurface
+                    )
+                },
+                trailingIcon = if (selected) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = colors.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else null,
                 onClick = {
-                    onChange(type to descending)
+                    if (!selected) {
+                        onChange(type to descending)
+                    }
                 }
             )
         }

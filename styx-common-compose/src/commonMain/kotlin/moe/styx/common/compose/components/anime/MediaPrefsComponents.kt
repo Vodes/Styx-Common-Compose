@@ -8,10 +8,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import moe.styx.common.compose.components.AppShapes
 import moe.styx.common.compose.components.buttons.IconButtonWithTooltip
+import moe.styx.common.compose.components.misc.StyxDropdownMenu
+import moe.styx.common.compose.components.misc.styxMenuDividerColor
 import moe.styx.common.compose.http.login
 import moe.styx.common.compose.threads.RequestQueue
 import moe.styx.common.compose.viewmodels.MainDataViewModel
@@ -60,21 +65,23 @@ fun MediaPreferencesIconButton(preferences: MediaPreferences?, media: Media, mai
         onDispose { flushPending() }
     }
 
-    IconButtonWithTooltip(Icons.Default.Tune, "Open media preferences") {
-        expanded = !expanded
-    }
-    MediaPreferencesDropdown(
-        expanded = expanded,
-        onDismiss = {
-            expanded = false
-            flushPending()
-        },
-        preferences = localPrefs,
-        onUpdatePrefs = { prefs ->
-            localPrefs = prefs
-            pendingSubmit = prefs
+    Box {
+        IconButtonWithTooltip(Icons.Default.Tune, "Open media preferences") {
+            expanded = !expanded
         }
-    )
+        MediaPreferencesDropdown(
+            expanded = expanded,
+            onDismiss = {
+                expanded = false
+                flushPending()
+            },
+            preferences = localPrefs,
+            onUpdatePrefs = { prefs ->
+                localPrefs = prefs
+                pendingSubmit = prefs
+            }
+        )
+    }
 }
 
 @Composable
@@ -85,19 +92,41 @@ fun MediaPreferencesDropdown(
     preferences: MediaPreferences,
     onUpdatePrefs: (MediaPreferences) -> Unit
 ) {
-    DropdownMenu(expanded, onDismiss, modifier) {
-        Text(
-            "The non-checked mark indicates that it will fallback to your general settings.",
-            Modifier.padding(8.dp, 4.dp).widthIn(0.dp, 380.dp),
-            style = MaterialTheme.typography.bodyMedium,
+    val colors = MaterialTheme.colorScheme
+    StyxDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = modifier.widthIn(min = 270.dp, max = 340.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "Media Preferences",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface
+            )
+            Text(
+                text = "Indeterminate falls back to your general settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            color = styxMenuDividerColor()
         )
-        HorizontalDivider(Modifier.padding(20.dp, 4.dp).fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHighest, thickness = 2.dp)
         TristateCheckboxItem("Auto-Sync enabled", preferences.autoSyncEnabled) { onUpdatePrefs(preferences.copy(autoSyncEnabled = it)) }
         TristateCheckboxItem("Sort episodes ascendingly", preferences.sortEpisodesAscendingly) {
             onUpdatePrefs(preferences.copy(sortEpisodesAscendingly = it))
         }
 
-        HorizontalDivider(Modifier.padding(20.dp, 4.dp).fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHighest, thickness = 2.dp)
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            color = styxMenuDividerColor()
+        )
 
         TristateCheckboxItem("Prefer German subs", preferences.preferGermanSub) {
             onUpdatePrefs(preferences.copy(preferGermanSub = it))
@@ -114,13 +143,23 @@ fun MediaPreferencesDropdown(
 @Composable
 fun TristateCheckboxItem(name: String, value: Boolean?, onValueChange: (Boolean?) -> Unit) {
     val state = if (value == null) ToggleableState.Indeterminate else (if (value) ToggleableState.On else ToggleableState.Off)
-    Box(Modifier.width(IntrinsicSize.Max).padding(4.dp).clickable(onClick = { onValueChange(state.next().toBoolean()) })) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TriStateCheckbox(state, onClick = {
-                onValueChange(state.next().toBoolean())
-            })
-            Text(name)
-        }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .clip(AppShapes.medium)
+            .clickable { onValueChange(state.next().toBoolean()) }
+            .padding(start = 4.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TriStateCheckbox(state, onClick = {
+            onValueChange(state.next().toBoolean())
+        })
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
