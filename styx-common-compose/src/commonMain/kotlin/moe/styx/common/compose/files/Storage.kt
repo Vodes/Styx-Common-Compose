@@ -91,8 +91,10 @@ object Storage {
         val lastChanges = (if (serverOnline) getObject<Changes>(Endpoints.CHANGES) else null) ?: Changes(0, 0)
 
         val localChange = Stores.changesStore.getOrDefault()
-        val shouldUpdateMedia = lastChanges.media > localChange.media
-        val shouldUpdateEntries = lastChanges.entry > localChange.entry
+        val shouldUpdateMedia = lastChanges.media > localChange.media || Stores.mediaStore.getOrEmpty().isEmpty()
+        val shouldUpdateEntries = lastChanges.entry > localChange.entry || Stores.entryStore.getOrEmpty().isEmpty()
+        val shouldUpdateImages = shouldUpdateMedia || shouldUpdateEntries || Stores.imageStore.getOrEmpty().isEmpty()
+        val shouldUpdateMediaInfo = shouldUpdateMedia || shouldUpdateEntries || Stores.mediainfoStore.getOrEmpty().isEmpty()
 
         if (serverOnline) {
             loadingProgress.emit("Loading media...")
@@ -101,40 +103,44 @@ object Storage {
                 launch(dataLoaderDispatcher) { Stores.scheduleStore.updateFromEndpoint(Endpoints.SCHEDULES) },
                 launch(dataLoaderDispatcher) { Stores.categoryStore.updateFromEndpoint(Endpoints.CATEGORIES) },
                 launch(dataLoaderDispatcher) { Stores.favouriteStore.updateFromEndpoint(Endpoints.FAVOURITES) },
-                launch(dataLoaderDispatcher) { Stores.watchedStore.updateFromEndpoint(Endpoints.WATCHED) },
+                launch(dataLoaderDispatcher) { Stores.watchedStore.updateFromEndpoint(Endpoints.WATCHED, preferCbor = true) },
                 launch(dataLoaderDispatcher) {
                     Stores.proxyServerStore.updateFromEndpoint(Endpoints.PROXY_SERVERS)
                     Endpoints.updateProxyServerCache(Stores.proxyServerStore.getOrEmpty())
                 },
                 launch(dataLoaderDispatcher) { Stores.mediaPreferencesStore.updateFromEndpoint(Endpoints.MEDIA_PREFS) },
             )
-            if (shouldUpdateMedia || shouldUpdateEntries) {
-                jobs.add(launch(dataLoaderDispatcher) { Stores.imageStore.updateFromEndpoint(Endpoints.IMAGES) })
-                jobs.add(launch(dataLoaderDispatcher) { Stores.mediainfoStore.updateFromEndpoint(Endpoints.MEDIAINFO) })
-                if (shouldUpdateMedia)
-                    jobs.add(
-                        launch(dataLoaderDispatcher) {
-                            val mediaResult = getList<Media>(Endpoints.MEDIA)
-                            if (mediaResult.httpCode !in 200..203 || mediaResult.result.isFailure)
+            if (shouldUpdateImages) {
+                jobs.add(launch(dataLoaderDispatcher) { Stores.imageStore.updateFromEndpoint(Endpoints.IMAGES, preferCbor = true) })
+            }
+            if (shouldUpdateMediaInfo) {
+                jobs.add(launch(dataLoaderDispatcher) { Stores.mediainfoStore.updateFromEndpoint(Endpoints.MEDIAINFO, preferCbor = true) })
+            }
+            if (shouldUpdateMedia) {
+                jobs.add(
+                    launch(dataLoaderDispatcher) {
+                        val mediaResult = getList<Media>(Endpoints.MEDIA, preferCbor = true)
+                        if (mediaResult.httpCode !in 200..203 || mediaResult.result.isFailure)
+                            mediaFailed = true
+                        else
+                            runCatching { Stores.mediaStore.set(mediaResult.result.getOrNull()!!) }.onFailure {
                                 mediaFailed = true
-                            else
-                                runCatching { Stores.mediaStore.set(mediaResult.result.getOrNull()!!) }.onFailure {
-                                    mediaFailed = true
-                                }
-                        }
-                    )
-                if (shouldUpdateEntries)
-                    jobs.add(
-                        launch(dataLoaderDispatcher) {
-                            val entryResult = getList<MediaEntry>(Endpoints.MEDIA_ENTRIES)
-                            if (entryResult.httpCode !in 200..203 || entryResult.result.isFailure)
+                            }
+                    }
+                )
+            }
+            if (shouldUpdateEntries) {
+                jobs.add(
+                    launch(dataLoaderDispatcher) {
+                        val entryResult = getList<MediaEntry>(Endpoints.MEDIA_ENTRIES, preferCbor = true)
+                        if (entryResult.httpCode !in 200..203 || entryResult.result.isFailure)
+                            entriesFailed = true
+                        else
+                            runCatching { Stores.entryStore.set(entryResult.result.getOrNull()!!) }.onFailure {
                                 entriesFailed = true
-                            else
-                                runCatching { Stores.entryStore.set(entryResult.result.getOrNull()!!) }.onFailure {
-                                    entriesFailed = true
-                                }
-                        }
-                    )
+                            }
+                    }
+                )
             }
             jobs.joinAll()
             val current = currentUnixSeconds()
@@ -146,7 +152,7 @@ object Storage {
                 )
             )
             runPreImages()
-            loadingProgress.emit("Updating image cache...\nThis may take a minute or two.")
+            loadingProgress.emit("Updating image cache...")
             if (!Stores.mediaStore.get().isNullOrEmpty()) {
                 ImageCache.checkForNewImages()
                 if (!Stores.entryStore.get().isNullOrEmpty())

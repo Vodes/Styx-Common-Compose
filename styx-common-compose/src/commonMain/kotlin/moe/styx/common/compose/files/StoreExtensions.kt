@@ -52,9 +52,12 @@ fun <T : @Serializable Any> KStore<List<T>>.getBlocking(): List<T> = runBlocking
     return@runBlocking this@getBlocking.getOrEmpty()
 }
 
-suspend inline fun <reified T : @Serializable Any> KStore<List<T>>.updateFromEndpoint(endpoint: Endpoints) {
-    val result = getList<T>(endpoint)
-    if (result.httpCode > 0)
+suspend inline fun <reified T : @Serializable Any> KStore<List<T>>.updateFromEndpoint(
+    endpoint: Endpoints,
+    preferCbor: Boolean = false
+) {
+    val result = getList<T>(endpoint, preferCbor = preferCbor)
+    if (result.httpCode > 0 && result.result.isSuccess)
         this.set(result.result.getOrNull())
 }
 

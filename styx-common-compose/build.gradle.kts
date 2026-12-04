@@ -20,7 +20,7 @@ ktlint {
 }
 
 group = "moe.styx"
-version = (System.getenv("SNAPSHOT_COMMIT") ?: "").ifBlank { "0.7.4" }
+version = (System.getenv("SNAPSHOT_COMMIT") ?: "").ifBlank { "0.7.5" }
 
 kotlin {
     applyDefaultHierarchyTemplate()

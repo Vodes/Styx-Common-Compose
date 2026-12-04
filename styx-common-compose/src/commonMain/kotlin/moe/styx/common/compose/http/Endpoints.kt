@@ -21,6 +21,7 @@ enum class Endpoints(private val path: String) {
     MEDIA_ENTRIES("/media/entries"),
     MEDIAINFO("/media/info"),
     IMAGES("/media/images"),
+    IMAGES_BATCH("/i/batch"),
     CATEGORIES("/media/categories"),
     SCHEDULES("/media/schedules"),
 

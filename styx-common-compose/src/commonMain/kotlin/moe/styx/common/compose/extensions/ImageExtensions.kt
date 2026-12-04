@@ -4,16 +4,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.painter.Painter
+import io.kamel.core.DataSource
 import io.kamel.core.Resource
 import io.kamel.core.config.KamelConfig
+import io.kamel.core.config.ResourceConfig
 import io.kamel.core.config.httpUrlFetcher
 import io.kamel.core.config.takeFrom
+import io.kamel.core.fetcher.Fetcher
 import io.kamel.image.asyncPainterResource
 import io.kamel.image.config.Default
+import io.kamel.image.config.LocalKamelConfig
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.utils.io.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.io.readByteArray
 import moe.styx.common.Platform
 import moe.styx.common.compose.AppContextImpl.appConfig
@@ -23,6 +29,27 @@ import moe.styx.common.extension.toBoolean
 import moe.styx.common.http.httpClient
 import moe.styx.common.util.SYSTEMFILES
 import okio.Path
+import kotlin.reflect.KClass
+
+private object StyxImageFetcher : Fetcher<Image> {
+    override val inputDataKClass: KClass<Image> = Image::class
+    override val source: DataSource = DataSource.Disk
+    override val Image.isSupported: Boolean
+        get() = GUID.isNotBlank()
+
+    override fun fetch(data: Image, resourceConfig: ResourceConfig): Flow<Resource<ByteReadChannel>> = flow {
+        if (!data.isCached()) {
+            ImageCache.downloadSingleDeduplicated(data)
+        }
+        val path = data.getPath()
+        if (SYSTEMFILES.exists(path)) {
+            val bytes = SYSTEMFILES.read(path) { readByteArray() }
+            emit(Resource.Success(ByteReadChannel(bytes), DataSource.Disk))
+        } else {
+            emit(Resource.Failure(IllegalStateException("Image ${data.GUID} could not be fetched.")))
+        }
+    }
+}
 
 val kamelConfig by lazy {
     KamelConfig {
@@ -30,9 +57,13 @@ val kamelConfig by lazy {
         imageBitmapCacheSize = if (Platform.current == Platform.JVM) 400 else 150
         svgCacheSize = if (Platform.current == Platform.JVM) 100 else 75
         imageVectorCacheSize = if (Platform.current == Platform.JVM) 275 else 150
+        fetcher(StyxImageFetcher)
         httpUrlFetcher(httpClient)
     }
 }
+
+internal fun Image.isSelfHosted(): Boolean =
+    hasWEBP?.toBoolean() == true || hasJPG?.toBoolean() == true || hasPNG?.toBoolean() == true
 
 /**
  * Extension to get the remote URL for the image.
@@ -65,8 +96,18 @@ internal expect fun Path.toKamelResourceData(): Any
 
 @Composable
 fun Image.getPainter(): Resource<Painter> {
-    val resourceData: Any = remember(GUID, hasWEBP, hasJPG, hasPNG, externalURL) {
-        if (isCached()) getPath().toKamelResourceData() else Url(getURL())
+    val currentConfig = LocalKamelConfig.current
+    val useDeduplicatedFetcher = remember(currentConfig) {
+        currentConfig.fetchers.any { it is StyxImageFetcher }
+    }
+    val resourceData: Any = remember(GUID, hasWEBP, hasJPG, hasPNG, externalURL, useDeduplicatedFetcher) {
+        if (useDeduplicatedFetcher && GUID.isNotBlank()) {
+            this
+        } else if (isCached()) {
+            getPath().toKamelResourceData()
+        } else {
+            Url(getURL())
+        }
     }
     return asyncPainterResource(resourceData, key = GUID, filterQuality = FilterQuality.Low)
 }
@@ -93,12 +134,6 @@ suspend fun Image.downloadFile() {
     val response = httpClient.get(this.getURL())
     if (response.status.isSuccess()) {
         val bytes = response.bodyAsChannel().readRemaining().readByteArray()
-        val path = this.getPath()
-        SYSTEMFILES.write(path) {
-            write(bytes)
-        }
-        if (bytes.size > 100) {
-            ImageCache.markCached(path.name)
-        }
+        ImageCache.writeCachedImageBytes(this.getPath(), bytes)
     }
 }

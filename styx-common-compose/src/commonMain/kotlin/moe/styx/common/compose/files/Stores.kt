@@ -22,19 +22,31 @@ object Stores {
     var loadBuffer = 0
 
     val mediaStore: KStore<List<Media>> by lazy {
-        listStoreOf(Path("${appConfig().appStoragePath}/store/media.json"), json = json)
+        cborListStoreOf(
+            Path("${appConfig().appStoragePath}/store/media.cbor"),
+            legacyJsonFile = Path("${appConfig().appStoragePath}/store/media.json")
+        )
     }
 
     val entryStore: KStore<List<MediaEntry>> by lazy {
-        listStoreOf(Path("${appConfig().appStoragePath}/store/entries.json"), json = json)
+        cborListStoreOf(
+            Path("${appConfig().appStoragePath}/store/entries.cbor"),
+            legacyJsonFile = Path("${appConfig().appStoragePath}/store/entries.json")
+        )
     }
 
     val watchedStore: KStore<List<MediaWatched>> by lazy {
-        listStoreOf(Path("${appConfig().appStoragePath}/store/watched.json"), json = json)
+        cborListStoreOf(
+            Path("${appConfig().appStoragePath}/store/watched.cbor"),
+            legacyJsonFile = Path("${appConfig().appStoragePath}/store/watched.json")
+        )
     }
 
     val mediainfoStore: KStore<List<MediaInfo>> by lazy {
-        listStoreOf(Path("${appConfig().appStoragePath}/store/mediainfo.json"), json = json)
+        cborListStoreOf(
+            Path("${appConfig().appStoragePath}/store/mediainfo.cbor"),
+            legacyJsonFile = Path("${appConfig().appStoragePath}/store/mediainfo.json")
+        )
     }
 
     val categoryStore: KStore<List<Category>> by lazy {
@@ -42,7 +54,10 @@ object Stores {
     }
 
     val imageStore: KStore<List<Image>> by lazy {
-        listStoreOf(Path("${appConfig().appStoragePath}/store/images.json"), json = json)
+        cborListStoreOf(
+            Path("${appConfig().appStoragePath}/store/images.cbor"),
+            legacyJsonFile = Path("${appConfig().appStoragePath}/store/images.json")
+        )
     }
 
     val favouriteStore: KStore<List<Favourite>> by lazy {
